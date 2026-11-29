@@ -17,6 +17,7 @@ COPY apps/web/package.json apps/web/package.json
 COPY packages/shared/package.json packages/shared/package.json
 RUN npm ci
 COPY packages/shared packages/shared
+COPY scripts scripts
 COPY apps/web apps/web
 RUN npm run build -w @neerapace/web
 
