@@ -24,4 +24,8 @@ const studentSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+studentSchema.index({ admissionStatus: 1, createdAt: -1 });
+studentSchema.index({ createdAt: -1 });
+studentSchema.index({ batchId: 1, createdAt: -1 });
+
 export const StudentProfile = mongoose.model("StudentProfile", studentSchema);

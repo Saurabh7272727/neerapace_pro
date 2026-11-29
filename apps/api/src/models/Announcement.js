@@ -13,5 +13,6 @@ const announcementSchema = new mongoose.Schema(
 );
 
 announcementSchema.index({ publishedAt: -1 });
+announcementSchema.index({ audience: 1, publishedAt: -1 });
 
 export const Announcement = mongoose.model("Announcement", announcementSchema);

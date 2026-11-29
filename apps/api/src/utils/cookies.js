@@ -5,11 +5,13 @@ function base() {
   return { secure: env.COOKIE_SECURE, sameSite: "lax" };
 }
 
-export function setAuthCookies(res, { access, refresh, csrf }) {
+export function setAuthCookies(res, { access, refresh, csrf, accessTtlSeconds, refreshTtlSeconds }) {
   const shared = base();
-  res.cookie("np_access", access, { ...shared, httpOnly: true, maxAge: env.ACCESS_TTL_SECONDS * 1000, path: "/" });
-  res.cookie("np_refresh", refresh, { ...shared, httpOnly: true, maxAge: env.REFRESH_TTL_SECONDS * 1000, path: "/api/auth" });
-  res.cookie("np_csrf", csrf, { ...shared, httpOnly: false, maxAge: env.REFRESH_TTL_SECONDS * 1000, path: "/" });
+  const accessMaxAge = (accessTtlSeconds || env.ACCESS_TTL_SECONDS) * 1000;
+  const refreshMaxAge = (refreshTtlSeconds || env.REFRESH_TTL_SECONDS) * 1000;
+  res.cookie("np_access", access, { ...shared, httpOnly: true, maxAge: accessMaxAge, path: "/" });
+  res.cookie("np_refresh", refresh, { ...shared, httpOnly: true, maxAge: refreshMaxAge, path: "/api/auth" });
+  res.cookie("np_csrf", csrf, { ...shared, httpOnly: false, maxAge: refreshMaxAge, path: "/" });
 }
 
 export function clearAuthCookies(res) {

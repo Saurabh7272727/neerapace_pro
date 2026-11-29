@@ -29,10 +29,12 @@ export function createApp() {
     next();
   });
 
-  // 1. Inngest webhook (mounted before CSRF, with its own 4mb JSON parser)
+  // The route-scoped parsers are disjoint: Inngest is handled before CSRF with
+  // its 4mb webhook limit; ordinary API requests use the 1mb parser below.
+  // Multer owns multipart parsing in upload routes, so uploads are unaffected.
   app.use("/api/inngest", express.json({ limit: "4mb" }), serve({ client: inngest, functions }));
 
-  // 2. Main HTTP API routes (1mb JSON limit + CSRF protection)
+  // Main HTTP API routes (1mb JSON limit + CSRF protection)
   const httpApi = express.Router();
   httpApi.use(express.json({ limit: "1mb" }));
   httpApi.get("/health", async (_req, res) => {

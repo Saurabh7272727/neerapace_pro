@@ -19,15 +19,15 @@ function presentPage(page) {
 }
 
 export async function getPublicPage(slug) {
-  return cacheAside(cacheKeys.page(slug), 600, async () => {
-    const page = await Page.findOne({ slug, published: true }).lean();
+  return cacheAside(cacheKeys.page(slug), 300, async () => {
+    const page = await Page.findOne({ slug, published: true }).select("slug title heroTitle heroSubtitle bodyHtml published").lean();
     if (!page) throw new ApiError(404, "NOT_FOUND", "That page is not available");
     return presentPage(page);
   });
 }
 
 export async function listPages() {
-  const pages = await Page.find().sort({ slug: 1 }).lean();
+  const pages = await Page.find().select("slug title heroTitle heroSubtitle bodyHtml published").sort({ slug: 1 }).lean();
   return pages.map(presentPage);
 }
 
@@ -49,14 +49,14 @@ export async function updatePage(slug, input) {
 }
 
 export async function listPublicPrograms() {
-  return cacheAside(cacheKeys.programs, 600, async () => {
-    const programs = await Program.find({ isPublished: true }).sort({ sortOrder: 1, name: 1 }).lean();
+  return cacheAside(cacheKeys.programs, 300, async () => {
+    const programs = await Program.find({ isPublished: true }).select("name description ageGroup scheduleSummary imageUrl imagePublicId isPublished sortOrder").sort({ sortOrder: 1, name: 1 }).lean();
     return programs.map(presentProgram);
   });
 }
 
 export async function listAllPrograms() {
-  const programs = await Program.find().sort({ sortOrder: 1, name: 1 }).lean();
+  const programs = await Program.find().select("name description ageGroup scheduleSummary imageUrl imagePublicId isPublished sortOrder").sort({ sortOrder: 1, name: 1 }).lean();
   return programs.map(presentProgram);
 }
 
@@ -87,31 +87,52 @@ export async function removeProgram(id) {
 }
 
 export async function listPublicGallery() {
-  return cacheAside(cacheKeys.gallery, 600, async () => {
-    const items = await GalleryItem.find({ published: true }).sort({ sortOrder: 1, createdAt: -1 }).lean();
+  return cacheAside(cacheKeys.gallery, 300, async () => {
+    const items = await GalleryItem.find({ published: true }).select("src publicId title category date tag name bentoSpan filename sortOrder published createdAt").sort({ createdAt: -1 }).lean();
     return items.map(presentGallery);
   });
 }
 
+export async function migrateGalleryFields() {
+  await GalleryItem.collection.updateMany({}, [
+    { $set: {
+      src: { $ifNull: ["$src", "$imageUrl"] },
+      title: { $ifNull: ["$title", { $ifNull: ["$filename", { $ifNull: ["$caption", "Academy photograph"] }] }] },
+      category: { $ifNull: ["$category", { $ifNull: ["$album", "Academy"] }] },
+      date: { $ifNull: ["$date", ""] },
+      tag: { $ifNull: ["$tag", ""] },
+      name: { $ifNull: ["$name", ""] },
+      bentoSpan: { $ifNull: ["$bentoSpan", "standard"] },
+      filename: { $ifNull: ["$filename", ""] },
+    } },
+    { $unset: ["caption", "album", "imageUrl"] },
+  ]);
+}
+
 export async function listGallery() {
-  const items = await GalleryItem.find().sort({ sortOrder: 1, createdAt: -1 }).lean();
+  const items = await GalleryItem.find().select("src publicId title category date tag name bentoSpan filename sortOrder published createdAt").sort({ createdAt: -1 }).lean();
   return items.map(presentGallery);
 }
 
 function presentGallery(item) {
   return {
     id: String(item._id),
-    imageUrl: item.imageUrl,
+    src: item.src || item.imageUrl || "",
     publicId: item.publicId || "",
-    caption: item.caption || "",
-    album: item.album || "Academy",
+    title: item.title || item.filename || "Academy photograph",
+    category: item.category || item.album || "Academy",
+    date: item.date || "",
+    tag: item.tag || "",
+    name: item.name || "",
+    bentoSpan: item.bentoSpan || "standard",
+    filename: item.filename || "",
     sortOrder: item.sortOrder || 0,
     published: item.published,
   };
 }
 
 export async function createGalleryItem(input) {
-  const item = await GalleryItem.create({ ...input, caption: sanitizePlain(input.caption || ""), album: sanitizePlain(input.album || "Academy") });
+  const item = await GalleryItem.create({ ...input, title: sanitizePlain(input.title), category: sanitizePlain(input.category || "Academy"), tag: sanitizePlain(input.tag || ""), name: sanitizePlain(input.name || "") });
   await cacheDel(cacheKeys.gallery);
   return presentGallery(item);
 }
@@ -119,7 +140,7 @@ export async function createGalleryItem(input) {
 export async function updateGalleryItem(id, input) {
   const item = await GalleryItem.findByIdAndUpdate(
     id,
-    { ...input, caption: sanitizePlain(input.caption || ""), album: sanitizePlain(input.album || "Academy") },
+    { ...input, title: sanitizePlain(input.title), category: sanitizePlain(input.category || "Academy"), tag: sanitizePlain(input.tag || ""), name: sanitizePlain(input.name || "") },
     { new: true },
   );
   if (!item) throw new ApiError(404, "NOT_FOUND", "Gallery item not found");
@@ -152,14 +173,14 @@ function presentBanner(item) {
 }
 
 export async function listPublicBanners() {
-  return cacheAside(cacheKeys.banners, 600, async () => {
-    const items = await Banner.find({ published: true }).sort({ sortOrder: 1, createdAt: -1 }).lean();
+  return cacheAside(cacheKeys.banners, 300, async () => {
+    const items = await Banner.find({ published: true }).select("imageUrl publicId caption playerName tag country teamName sortOrder published slot createdAt").sort({ sortOrder: 1, createdAt: -1 }).lean();
     return items.map(presentBanner);
   });
 }
 
 export async function listBanners() {
-  const items = await Banner.find().sort({ sortOrder: 1, createdAt: -1 }).lean();
+  const items = await Banner.find().select("imageUrl publicId caption playerName tag country teamName sortOrder published slot createdAt").sort({ sortOrder: 1, createdAt: -1 }).lean();
   return items.map(presentBanner);
 }
 
@@ -221,7 +242,7 @@ export async function listEnquiries(query) {
   const { page, limit, skip } = pageQuery(query);
   const filter = query.status ? { status: query.status } : {};
   const [items, total] = await Promise.all([
-    Enquiry.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+    Enquiry.find(filter).select("name email phone message status createdAt").sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
     Enquiry.countDocuments(filter),
   ]);
   return {
@@ -246,7 +267,8 @@ export async function updateEnquiry(id, status) {
 
 export async function listPublicAnnouncements() {
   return cacheAside(cacheKeys.announcements, 300, async () => {
-    const items = await Announcement.find({ publishedAt: { $ne: null }, audience: "all" }).sort({ publishedAt: -1 }).limit(6).lean();
+    const items = await Announcement.find({ publishedAt: { $ne: null }, audience: "all" })
+      .select("title body audience batchId publishedAt createdAt").sort({ publishedAt: -1 }).limit(6).lean();
     return items.map(presentAnnouncement);
   });
 }

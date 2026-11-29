@@ -43,6 +43,7 @@ services:
     env_file: .env
     environment:
       NODE_ENV: production
+      NODE_OPTIONS: --max-old-space-size=256
       PORT: 4000
       MONGODB_URI: mongodb://${MONGO_ROOT_USER}:${MONGO_ROOT_PASSWORD}@mongo:27017/neerapace?authSource=admin
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
@@ -66,7 +67,7 @@ services:
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
-    command: ["mongod", "--auth", "--wiredTigerCacheSizeGB", "0.5"]
+    command: ["mongod", "--auth", "--wiredTigerCacheSizeGB", "0.75"]
     volumes:
       - mongo_data:/data/db
     healthcheck:

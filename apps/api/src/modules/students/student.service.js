@@ -28,7 +28,9 @@ export async function listAdmissions(query) {
   const { page, limit, skip, q } = pageQuery(query);
   const filter = {};
   if (query.status) filter.admissionStatus = query.status;
-  const profiles = await StudentProfile.find(filter).populate(studentPopulate).sort({ createdAt: -1 });
+  const profiles = await StudentProfile.find(filter)
+    .select("userId registrationId dateOfBirth gender address guardianName guardianPhone guardianEmail programId admissionStatus batchId reviewNote createdAt")
+    .populate(studentPopulate).sort({ createdAt: -1 }).lean();
   const filtered = q
     ? profiles.filter((profile) => {
         const haystack = `${profile.registrationId} ${profile.userId?.name || ""} ${profile.userId?.email || ""}`.toLowerCase();
@@ -87,7 +89,9 @@ export async function listStudentsFor(actor, query) {
     ];
   }
   const [profiles, total] = await Promise.all([
-    StudentProfile.find(filter).populate(studentPopulate).sort({ createdAt: -1 }).skip(skip).limit(limit),
+    StudentProfile.find(filter)
+      .select("userId registrationId dateOfBirth gender address guardianName guardianPhone guardianEmail programId admissionStatus batchId reviewNote createdAt")
+      .populate(studentPopulate).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
     StudentProfile.countDocuments(filter),
   ]);
   return { items: profiles.map(presentStudent), meta: { page, limit, total } };

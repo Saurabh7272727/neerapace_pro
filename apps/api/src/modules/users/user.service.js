@@ -7,7 +7,7 @@ import { disconnectUserSockets } from "../../sockets/io.js";
 export async function listUsers(query) {
   const filter = { deletedAt: null };
   if (query.role) filter.role = query.role;
-  const users = await User.find(filter).sort({ createdAt: -1 }).limit(200);
+  const users = await User.find(filter).select("email role status name phone avatar emailVerifiedAt createdAt").sort({ createdAt: -1 }).limit(200).lean();
   return users.map(publicUser);
 }
 

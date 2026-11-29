@@ -875,68 +875,62 @@ export function GalleryAdminPage() {
   const refresh = useInvalidate(["gallery-manage", "gallery"]);
   const [error, setError] = useState(null);
   const [file, setFile] = useState(null);
+  const [editing, setEditing] = useState(null);
   const [uploadProgress, setUploadProgress] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [removingId, setRemovingId] = useState("");
-  async function add(event) {
+  async function save(event) {
     event.preventDefault();
     const form = event.currentTarget;
-    const caption = form.caption.value;
     setUploading(true);
     setUploadProgress(file ? 0 : null);
     try {
-      let imageUrlValue = form.imageUrl.value;
-      let publicId = "";
+      let src = form.src.value.trim() || editing?.src || "";
+      let publicId = editing?.publicId || "";
       if (file) {
         const uploaded = await api.upload("gallery", file, setUploadProgress);
-        imageUrlValue = uploaded.url;
+        src = uploaded.url;
         publicId = uploaded.publicId;
       }
-      const parsed = gallerySchema.safeParse({ imageUrl: imageUrlValue, publicId, caption, published: true });
-      if (!parsed.success) return setError({ message: "Add an https image URL or upload a file. Cloudinary must be configured for uploads." });
-      await api.post("/gallery", parsed.data);
-      form.reset();
-      setFile(null);
-      refresh();
-      setError(null);
-    } catch (err) {
-      setError(err);
-    } finally {
-      setUploading(false);
-      setUploadProgress(null);
-    }
+      const payload = Object.fromEntries(new FormData(form).entries());
+      const parsed = gallerySchema.safeParse({ ...payload, src, publicId, filename: file?.name || payload.filename || editing?.filename || "", published: true });
+      if (!parsed.success) return setError({ message: parsed.error.issues[0]?.message || "Check the gallery fields and image URL." });
+      if (editing) await api.patch(`/gallery/${editing.id}`, parsed.data);
+      else await api.post("/gallery", parsed.data);
+      form.reset(); setFile(null); setEditing(null); refresh(); setError(null);
+    } catch (err) { setError(err); }
+    finally { setUploading(false); setUploadProgress(null); }
   }
   async function removeGalleryItem(item) {
-    if (!window.confirm(`Permanently remove “${item.caption || "this gallery image"}”${item.publicId ? " from Cloudinary too" : ""}?`)) return;
-    setRemovingId(item.id);
-    setError(null);
-    try {
-      await api.del(`/gallery/${item.id}`);
-      refresh();
-    } catch (err) {
-      setError(err);
-    } finally {
-      setRemovingId("");
-    }
+    if (!window.confirm(`Permanently remove “${item.title || "this gallery image"}”${item.publicId ? " from Cloudinary too" : ""}?`)) return;
+    setRemovingId(item.id); setError(null);
+    try { await api.del(`/gallery/${item.id}`); refresh(); }
+    catch (err) { setError(err); }
+    finally { setRemovingId(""); }
   }
   return (
     <section>
       <PageTitle title="Gallery" />
       <h1 className="font-serif text-4xl text-pitch">Gallery</h1>
-      <form className="mt-6 grid gap-3 rounded-3xl border border-line bg-paper p-5" onSubmit={add}>
-        <Field label="Image URL"><input className={inputClass} name="imageUrl" placeholder="https://" /></Field>
-        <ImagePicker label={uploading ? "Uploading..." : "Choose gallery photo"} name="file" file={file} onFileChange={setFile} disabled={uploading} uploadProgress={uploadProgress} />
-        <Field label="Caption"><input className={inputClass} name="caption" /></Field>
+      <form key={editing?.id || "new-gallery"} className="mt-6 grid gap-3 rounded-3xl border border-line bg-paper p-5 sm:grid-cols-2" onSubmit={save}>
+        <Field label="Title"><input className={inputClass} name="title" required defaultValue={editing?.title || ""} placeholder="Photo title or link" /></Field>
+        <Field label="Category"><input className={inputClass} name="category" defaultValue={editing?.category || "Academy"} /></Field>
+        <Field label="Date"><input className={inputClass} name="date" defaultValue={editing?.date || ""} placeholder="e.g. 29 Nov 2026" /></Field>
+        <Field label="Tag"><input className={inputClass} name="tag" defaultValue={editing?.tag || ""} /></Field>
+        <Field label="Name"><input className={inputClass} name="name" defaultValue={editing?.name || ""} /></Field>
+        <Field label="Bento span"><select className={inputClass} name="bentoSpan" defaultValue={editing?.bentoSpan || "standard"}><option value="standard">Standard</option><option value="wide">Wide</option><option value="tall">Tall</option></select></Field>
+        <Field label="Image URL (src)"><input className={inputClass} name="src" defaultValue={editing?.src || ""} placeholder="https://" /></Field>
+        <ImagePicker label={uploading ? "Uploading..." : "Choose gallery photo"} name="file" file={file} onFileChange={setFile} currentUrl={editing?.src || ""} disabled={uploading} uploadProgress={uploadProgress} />
+        <Field label="Filename"><input className={inputClass} name="filename" value={file?.name || editing?.filename || ""} readOnly placeholder="Auto-filled from selected image" /></Field>
         <ErrorNote error={error} />
-        <Button type="submit" disabled={uploading}>{uploading ? "Uploading picture..." : "Add picture"}</Button>
+        <div className="flex gap-2"><Button type="submit" disabled={uploading}>{uploading ? "Uploading picture..." : editing ? "Save changes" : "Add picture"}</Button>{editing ? <Button type="button" variant="ghost" onClick={() => { setEditing(null); setFile(null); setError(null); }}>Cancel</Button> : null}</div>
       </form>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {(gallery.data || []).map((item) => (
           <figure key={item.id} className="overflow-hidden rounded-3xl border border-line bg-paper">
-            <img src={imageUrl(item.imageUrl, 640)} alt={item.caption || ""} className="h-44 w-full object-cover" loading="lazy" />
-            <figcaption className="flex items-center justify-between px-4 py-3 text-sm">
-              <span>{item.caption || "Untitled"}</span>
-              <Button variant="ghost" disabled={removingId === item.id} onClick={() => removeGalleryItem(item)}>{removingId === item.id ? "Deleting…" : "Remove"}</Button>
+            <img src={imageUrl(item.src, 640)} alt={item.title || ""} className="h-44 w-full object-cover" loading="lazy" />
+            <figcaption className="px-4 py-3 text-sm"><span className="font-medium">{item.title}</span><span className="block text-xs text-ink/60">{item.category} · {item.date} · {item.filename}</span>
+              <div className="mt-2 flex gap-2"><Button variant="ghost" onClick={() => { setEditing(item); setFile(null); setError(null); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Edit</Button><Button variant="ghost" disabled={removingId === item.id} onClick={() => removeGalleryItem(item)}>{removingId === item.id ? "Deleting..." : "Remove"}</Button></div>
             </figcaption>
           </figure>
         ))}
@@ -944,7 +938,6 @@ export function GalleryAdminPage() {
     </section>
   );
 }
-
 export function ProgramsAdminPage() {
   const programs = useQuery({ queryKey: ["programs-all"], queryFn: () => api.get("/programs/all") });
   const refresh = useInvalidate(["programs-all", "programs"]);

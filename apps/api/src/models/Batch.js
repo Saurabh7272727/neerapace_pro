@@ -17,4 +17,8 @@ const batchSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+batchSchema.index({ deletedAt: 1, status: 1, startDate: -1 });
+batchSchema.index({ deletedAt: 1, startDate: -1 });
+batchSchema.index({ coachIds: 1, deletedAt: 1 });
+
 export const Batch = mongoose.model("Batch", batchSchema);

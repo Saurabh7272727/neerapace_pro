@@ -1,26 +1,41 @@
 import { Server } from "socket.io";
+import { createAdapter } from "@socket.io/redis-adapter";
 import { env } from "../config/env.js";
-import { cacheDel, cacheSet } from "../config/redis.js";
+import { logger } from "../config/logger.js";
+import { cacheDel, cacheSet, getRedis, redisMode } from "../config/redis.js";
 import { isParticipant, markRead, sendMessage } from "../modules/chat/chat.service.js";
 import { User } from "../models/index.js";
 import { readCookie } from "../utils/http.js";
 import { verifyAccess } from "../utils/tokens.js";
 import { setIo } from "./io.js";
 
-export function initSocket(server) {
+let adapterClients = [];
+
+export async function initSocket(server) {
   const io = new Server(server, {
     cors: { origin: env.CLIENT_ORIGIN, credentials: true },
   });
   setIo(io);
+
+  if (redisMode() === "redis") {
+    const redis = getRedis();
+    const pubClient = redis.duplicate();
+    const subClient = redis.duplicate();
+    pubClient.on("error", (error) => logger.error("Socket.IO Redis publisher error", error.message));
+    subClient.on("error", (error) => logger.error("Socket.IO Redis subscriber error", error.message));
+    await Promise.all([pubClient.connect(), subClient.connect()]);
+    io.adapter(createAdapter(pubClient, subClient));
+    adapterClients = [pubClient, subClient];
+  }
 
   io.use(async (socket, next) => {
     try {
       const token = readCookie(socket.handshake.headers.cookie || "", "np_access");
       if (!token) return next(new Error("unauthorized"));
       const payload = verifyAccess(token);
-      const user = await User.findOne({ _id: payload.sub, deletedAt: null }).select("role status name authVersion");
+      const user = await User.findOne({ _id: payload.sub, deletedAt: null }).select("role status name authVersion").lean();
       if (!user || !["active", "pending_approval", "rejected"].includes(user.status) || (payload.ver ?? 0) !== (user.authVersion ?? 0)) return next(new Error("unauthorized"));
-      socket.user = user;
+      socket.user = { ...user, id: String(user._id) };
       return next();
     } catch {
       return next(new Error("unauthorized"));
@@ -32,6 +47,7 @@ export function initSocket(server) {
     socket.join(`user:${userId}`);
     cacheSet(`presence:${userId}`, "1", 60).catch(() => {});
     io.emit("presence", { userId, online: true });
+    // This heartbeat is scoped to the socket's owning worker, unlike global jobs.
     const heartbeat = setInterval(() => {
       cacheSet(`presence:${userId}`, "1", 60).catch(() => {});
     }, 25_000);
@@ -82,8 +98,8 @@ export function initSocket(server) {
 
     socket.on("disconnect", async () => {
       clearInterval(heartbeat);
-      const room = io.sockets.adapter.rooms.get(`user:${userId}`);
-      if (!room || room.size === 0) {
+      const sockets = await io.in(`user:${userId}`).fetchSockets();
+      if (sockets.length === 0) {
         try {
           await cacheDel(`presence:${userId}`);
           io.emit("presence", { userId, online: false });
@@ -95,4 +111,9 @@ export function initSocket(server) {
   });
 
   return io;
+}
+
+export async function closeSocketAdapter() {
+  await Promise.all(adapterClients.map((client) => client.quit().catch(() => {})));
+  adapterClients = [];
 }

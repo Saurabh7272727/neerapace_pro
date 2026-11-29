@@ -12,8 +12,9 @@ import { deleteAcademyImage } from "../../utils/cloudinaryAssets.js";
 const populate = { path: "userId", select: "name email phone status avatar deletedAt" };
 
 export async function listPublicCoaches() {
-  return cacheAside(cacheKeys.coaches, 600, async () => {
-    const coaches = await CoachProfile.find({ isPublic: true }).populate(populate);
+  return cacheAside(cacheKeys.coaches, 300, async () => {
+    const coaches = await CoachProfile.find({ isPublic: true }).select("userId bio specialization experienceYears isPublic imageUrl imagePublicId")
+      .populate(populate).lean();
     return coaches
       .filter((coach) => coach.userId && !coach.userId.deletedAt && coach.userId.status === "active")
       .map(presentCoach);
@@ -21,7 +22,8 @@ export async function listPublicCoaches() {
 }
 
 export async function listCoaches() {
-  const coaches = await CoachProfile.find().populate(populate).sort({ createdAt: -1 });
+  const coaches = await CoachProfile.find().select("userId bio specialization experienceYears isPublic imageUrl imagePublicId createdAt")
+    .populate(populate).sort({ createdAt: -1 }).lean();
   return coaches.filter((coach) => coach.userId && !coach.userId.deletedAt).map(presentCoach);
 }
 

@@ -15,6 +15,7 @@ import { sanitizePlain } from "../../utils/sanitize.js";
 import { disconnectUserSockets } from "../../sockets/io.js";
 
 const ROUNDS = 12;
+const ADMIN_SESSION_MAX_SECONDS = 3 * 60 * 60;
 
 async function nextRegistrationId() {
   const year = new Date().getUTCFullYear();
@@ -22,12 +23,22 @@ async function nextRegistrationId() {
   return formatRegistrationId(year, counter.seq);
 }
 
-async function createSession(user) {
+async function createSession(user, adminSessionExpiresAt = null) {
   const tokenId = crypto.randomBytes(16).toString("hex");
-  const access = signAccess({ sub: String(user.id), role: user.role, ver: user.authVersion ?? 0 });
-  const refresh = signRefresh({ sub: String(user.id), jti: tokenId, ver: user.authVersion ?? 0 });
-  await cacheSet(`refresh:${tokenId}`, "live", env.REFRESH_TTL_SECONDS);
-  return { access, refresh, csrf: newCsrfToken(), user: publicUser(user) };
+  const isAdmin = user.role === "admin";
+  const now = Math.floor(Date.now() / 1000);
+  const sessionExpiresAt = isAdmin
+    ? adminSessionExpiresAt || now + ADMIN_SESSION_MAX_SECONDS
+    : null;
+  const remainingAdminSession = isAdmin ? Math.max(1, sessionExpiresAt - now) : null;
+  const accessTtlSeconds = isAdmin ? remainingAdminSession : env.ACCESS_TTL_SECONDS;
+  const refreshTtlSeconds = isAdmin ? remainingAdminSession : env.REFRESH_TTL_SECONDS;
+  const claims = { sub: String(user.id), role: user.role, ver: user.authVersion ?? 0 };
+  if (isAdmin) claims.sessionExp = sessionExpiresAt;
+  const access = signAccess(claims, accessTtlSeconds);
+  const refresh = signRefresh({ ...claims, jti: tokenId }, refreshTtlSeconds);
+  await cacheSet(`refresh:${tokenId}`, "live", refreshTtlSeconds);
+  return { access, refresh, csrf: newCsrfToken(), accessTtlSeconds, refreshTtlSeconds, user: publicUser(user) };
 }
 
 async function queueOtp(user, purpose) {
@@ -133,6 +144,12 @@ export async function refreshSession(token) {
   } catch {
     throw new ApiError(401, "AUTH_REQUIRED", "Sign in again");
   }
+  const adminSessionExpiresAt = payload.role === "admin"
+    ? (payload.sessionExp || Math.floor(Date.now() / 1000) + ADMIN_SESSION_MAX_SECONDS)
+    : null;
+  if (adminSessionExpiresAt && adminSessionExpiresAt <= Math.floor(Date.now() / 1000)) {
+    throw new ApiError(401, "AUTH_REQUIRED", "Your 3-hour admin session ended. Sign in again.");
+  }
   let user = await User.findOne({ _id: payload.sub, deletedAt: null });
   if (!user || !LOGIN_STATUSES.includes(user.status) || (payload.ver ?? 0) !== (user.authVersion ?? 0)) {
     throw new ApiError(401, "AUTH_REQUIRED", "Sign in again");
@@ -144,7 +161,7 @@ export async function refreshSession(token) {
   if (!user || !LOGIN_STATUSES.includes(user.status) || (payload.ver ?? 0) !== (user.authVersion ?? 0)) {
     throw new ApiError(401, "AUTH_REQUIRED", "Sign in again");
   }
-  return createSession(user);
+  return createSession(user, adminSessionExpiresAt);
 }
 
 export async function logout(token) {

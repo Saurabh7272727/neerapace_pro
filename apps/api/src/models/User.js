@@ -25,6 +25,7 @@ const userSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-userSchema.index({ role: 1, status: 1 });
+userSchema.index({ role: 1, status: 1, deletedAt: 1 });
+userSchema.index({ deletedAt: 1, createdAt: -1 });
 
 export const User = mongoose.model("User", userSchema);

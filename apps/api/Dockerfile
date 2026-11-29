@@ -19,5 +19,5 @@ RUN npm ci --omit=dev
 COPY packages/shared packages/shared
 COPY apps/api apps/api
 USER node
-EXPOSE 4000
+EXPOSE 4000 4001
 CMD ["node", "apps/api/src/server.js"]

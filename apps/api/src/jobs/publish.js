@@ -10,6 +10,7 @@ import { openOtpPayload, sealOtpPayload } from "../utils/otpSecrets.js";
 
 let drainRunning = false;
 let outboxTimer;
+const isWorkerZero = () => process.env.WORKER_INDEX === undefined || process.env.WORKER_INDEX === "0";
 
 async function drainOne() {
   const now = new Date();
@@ -60,7 +61,7 @@ async function drainOne() {
 }
 
 export async function drainOutbox() {
-  if (drainRunning || !env.INNGEST_EVENT_KEY) return;
+  if (!isWorkerZero() || drainRunning || !env.INNGEST_EVENT_KEY) return;
   drainRunning = true;
   try {
     while (await drainOne()) { }
@@ -72,7 +73,7 @@ export async function drainOutbox() {
 }
 
 export function startOutboxPublisher() {
-  if (!env.INNGEST_EVENT_KEY) return;
+  if (!isWorkerZero() || !env.INNGEST_EVENT_KEY) return;
   outboxTimer = setInterval(() => void drainOutbox(), 10_000);
   outboxTimer.unref?.();
   void drainOutbox();

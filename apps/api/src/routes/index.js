@@ -104,6 +104,7 @@ router.delete("/coaches/:userId", ...admin, asyncHandler(async (req, res) => {
 }));
 
 router.get("/gallery", asyncHandler(async (_req, res) => {
+  res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
   res.json({ data: await content.listPublicGallery() });
 }));
 router.get("/gallery/manage", ...admin, asyncHandler(async (_req, res) => {

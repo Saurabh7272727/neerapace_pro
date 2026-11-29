@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import { useState } from "react";
+import { Fragment } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { enquirySchema } from "@neerapace/shared";
 import { Badge, Empty, ErrorNote, PageTitle, RichText, Spinner, inputClass } from "../../components/ui.jsx";
@@ -350,88 +351,82 @@ export function CoachesPage() {
 
 export function GalleryPage() {
   const page = usePage("gallery");
-  const gallery = useQuery({ queryKey: ["gallery"], queryFn: () => api.get("/gallery") });
+  const gallery = useQuery({ queryKey: ["gallery"], queryFn: () => api.get("/gallery"), staleTime: 5 * 60 * 1000, gcTime: 30 * 60 * 1000 });
   return (
     <>
-      <CricketGallery />
-      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+
+      <section className="w-full overflow-hidden bg-[#0B1120] py-10 text-slate-100 antialiased selection:bg-emerald-600 selection:text-white sm:py-12 lg:py-14">
         <PageTitle title="Gallery" description="Photographs from Neera Pace." />
 
-        {/* Editorial Header */}
-        <header className="max-w-2xl border-b border-line pb-6 sm:pb-8">
-          <span className="text-xs font-semibold uppercase tracking-widest text-pitch/80">
-            Archive
-          </span>
-          <h1 className="mt-2 font-serif text-3xl tracking-tight text-pitch sm:text-5xl">
-            {page.data?.heroTitle || "Gallery"}
-          </h1>
-          {page.data?.heroSubtitle ? (
-            <p className="mt-3 text-sm leading-relaxed text-ink/75 sm:text-base">
-              {page.data.heroSubtitle}
-            </p>
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <header className="mb-8 flex flex-col justify-between gap-4 border-b border-slate-800 pb-6 sm:mb-10 sm:flex-row sm:items-end">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold tracking-wider text-emerald-400 uppercase">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Official Media Archive
+              </span>
+              <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-white sm:text-3xl lg:text-4xl">
+                {page.data?.heroTitle || "Gallery"}
+              </h1>
+              {page.data?.heroSubtitle ? (
+                <p className="mt-2 text-xs leading-relaxed text-slate-400 sm:text-sm lg:text-base">
+                  {page.data.heroSubtitle}
+                </p>
+              ) : null}
+            </div>
+          </header>
+
+          {/* Loading State (Prevents layout shift on mobile & desktop) */}
+          {gallery.isLoading ? (
+            <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-12">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900"
+                >
+                  <div className="aspect-[4/3] w-full animate-pulse bg-slate-800" />
+                  <div className="space-y-2 px-4 py-4">
+                    <div className="h-3.5 w-2/3 animate-pulse rounded bg-slate-700" />
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : null}
-        </header>
 
-        {/* Loading State (Prevents layout shift on mobile & desktop) */}
-        {gallery.isLoading ? (
-          <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="overflow-hidden rounded-3xl border border-line bg-paper"
-              >
-                <div className="aspect-[4/3] w-full animate-pulse bg-ink/5" />
-                <div className="space-y-2 px-5 py-4">
-                  <div className="h-3.5 w-2/3 animate-pulse rounded bg-ink/10" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : null}
+          {/* Empty State */}
+          {!gallery.data?.length && !gallery.isLoading ? (
+            <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900 px-5 py-14 text-center">
+              <p className="text-sm font-semibold text-slate-200 sm:text-base">No pictures yet</p>
+              <p className="mt-1.5 text-xs text-slate-400 sm:text-sm">Match-day photos show up here after the office publishes them.</p>
+            </div>
+          ) : null}
 
-        {/* Empty State */}
-        {!gallery.data?.length && !gallery.isLoading ? (
-          <div className="mt-8">
-            <Empty
-              title="No pictures yet"
-              body="Match-day photos show up here after the office publishes them."
-            />
-          </div>
-        ) : null}
-
-        {/* Responsive Photo Grid */}
-        {gallery.data?.length ? (
-          <div className="mt-8 grid grid-cols-1  gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
-            {gallery.data.map((item) => (
-              <figure
-                key={item.id}
-                className="group flex flex-col overflow-hidden rounded-3xl border border-line bg-paper transition-all duration-300 hover:-translate-y-0.5 hover:border-pitch/40 hover:shadow-md"
-              >
-                <div className="relative aspect-[4/3] w-full overflow-hidden bg-ink/5">
-                  <img
-                    src={imageUrl(item.imageUrl, 700)}
-                    alt={item.caption || "Academy photograph"}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                  />
-                  {item.album ? (
-                    <span className="absolute top-3 left-3 rounded-full border border-line/80 bg-paper/90 px-3 py-1 text-[11px] font-medium text-pitch backdrop-blur-sm">
-                      {item.album}
-                    </span>
-                  ) : null}
-                </div>
-
-                <figcaption className="flex flex-1 items-center justify-between gap-2 px-5 py-3.5 text-sm leading-snug text-ink/90">
-                  <span className="line-clamp-2">
-                    {item.caption || item.album || "Academy photograph"}
-                  </span>
-                </figcaption>
-              </figure>
-            ))}
-          </div>
-        ) : null}
+          {/* Responsive Photo Grid */}
+          {gallery.data?.length ? (
+            <div className="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:pb-0 lg:grid-cols-12">
+              {gallery.data.map((item) => {
+                const link = String(item.title || "").match(/https?:\/\/[^\s]+/i)?.[0]?.replace(/[),.!?]+$/, "");
+                const href = link ? (/^https?:\/\//i.test(link) ? link : `https://${link}`) : "";
+                const shape = item.bentoSpan === "wide" ? "lg:col-span-8" : item.bentoSpan === "tall" ? "lg:col-span-4 lg:row-span-2" : "lg:col-span-4";
+                return (
+                  <figure key={item.id} className={`group flex w-[84vw] max-w-sm shrink-0 snap-start flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900 transition-colors duration-200 hover:border-slate-700 sm:w-auto sm:max-w-none sm:shrink ${shape}`}>
+                    <a href={href || undefined} target={href ? "_blank" : undefined} rel={href ? "noopener noreferrer" : undefined} className={`relative block aspect-[4/3] w-full overflow-hidden bg-slate-950 ${item.bentoSpan === "tall" ? "lg:aspect-auto lg:min-h-[34rem]" : ""}`} aria-label={href ? `Open link for ${item.title}` : undefined}>
+                      <img src={imageUrl(item.src, 700)} alt={item.title || "Academy photograph"} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105" />
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B1120]/75 via-transparent to-[#0B1120]/20" />
+                      {item.category ? <span className="absolute left-3 top-3 rounded border border-slate-700/80 bg-[#0B1120]/90 px-2 py-1 text-[10px] font-semibold tracking-wider text-emerald-400 uppercase">{item.category}</span> : null}
+                    </a>
+                    <figcaption className="flex flex-1 flex-col gap-2 border-t border-slate-800 bg-slate-900 px-3.5 py-3.5 sm:px-5">
+                      <h2 className="break-words text-sm font-bold leading-snug text-white sm:text-base">{item.title?.split(/https?:\/\/[^\s]+/i).map((part, index) => <Fragment key={index}>{part}{index === 0 && href ? <a className="break-all text-emerald-400 underline underline-offset-2" href={href} target="_blank" rel="noopener noreferrer">{href}</a> : null}</Fragment>)}</h2>
+                      <div className="flex flex-wrap gap-x-2.5 gap-y-1.5 font-mono text-[10px] leading-relaxed sm:text-[11px]">{item.name ? <span className="text-slate-300">{item.name}</span> : null}{item.date ? <time className="text-amber-400">{item.date}</time> : null}{item.tag ? <span className="text-emerald-400">#{item.tag.replace(/^#/, "")}</span> : null}{item.filename ? <span className="break-all text-slate-500">{item.filename}</span> : null}</div>
+                    </figcaption>
+                  </figure>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
       </section>
+      <CricketGallery />
     </>
   );
 }

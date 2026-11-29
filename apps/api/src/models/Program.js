@@ -14,4 +14,6 @@ const programSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+programSchema.index({ isPublished: 1, sortOrder: 1, name: 1 });
+
 export const Program = mongoose.model("Program", programSchema);

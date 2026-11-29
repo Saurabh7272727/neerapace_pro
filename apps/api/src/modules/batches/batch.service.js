@@ -25,7 +25,9 @@ export async function listBatches(actor) {
     const profile = await StudentProfile.findOne({ userId: actor.id }).select("batchId");
     filter = { ...filter, _id: profile?.batchId || null };
   }
-  const batches = await Batch.find(filter).populate("programId", "name").populate("coachIds", "name").sort({ startDate: -1 });
+  const batches = await Batch.find(filter)
+    .select("name programId coachIds schedule capacity status startDate endDate imageUrl imagePublicId deletedAt createdAt")
+    .populate("programId", "name").populate("coachIds", "name").sort({ startDate: -1 }).lean();
   return withCounts(batches);
 }
 

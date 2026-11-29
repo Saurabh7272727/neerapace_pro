@@ -191,10 +191,15 @@ export const pageSchema = z.object({
 });
 
 export const gallerySchema = z.object({
-  imageUrl: z.string().url().refine((value) => value.startsWith("https://"), "Image URL must start with https://"),
+  src: z.string().url().refine((value) => value.startsWith("https://"), "Image URL must start with https://"),
   publicId: z.string().max(200).optional().default(""),
-  caption: z.string().trim().max(200).optional().default(""),
-  album: z.string().trim().max(80).optional().default("Academy"),
+  title: z.string().trim().min(1).max(200),
+  category: z.string().trim().max(80).optional().default("Academy"),
+  date: z.string().trim().max(40).optional().default(""),
+  tag: z.string().trim().max(80).optional().default(""),
+  name: z.string().trim().max(100).optional().default(""),
+  bentoSpan: z.enum(["wide", "tall", "standard"]).optional().default("standard"),
+  filename: z.string().trim().max(255).optional().default(""),
   sortOrder: z.coerce.number().int().min(0).max(9999).optional().default(0),
   published: z.boolean().optional().default(true),
 });
