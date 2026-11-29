@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { announcementSchema, bannerSchema, batchSchema, coachCreateSchema, coachUpdateSchema, gallerySchema, pageSchema, programSchema, registerSchema, studentUpdateSchema } from "@neerapace/shared";
 import { Badge, Button, Empty, ErrorNote, Field, Modal, PageTitle, PasswordInput, Spinner, inputClass } from "../../components/ui.jsx";
 import { ImagePicker } from "../../components/ImagePicker.jsx";
@@ -298,12 +299,27 @@ export function CoachesAdminPage() {
   );
 }
 
-function AdminBatchCard({ batch, allBatches, coaches, availableStudents, onAssignStudents, onAssignCoach, onRemoveCoach, onReplaceCoach, onRemoveStudent, onTransferStudent, onDeleteBatch, errorSetter }) {
+function AdminBatchCard({ batch, allBatches, coaches, onAssignStudents, onAssignCoach, onRemoveCoach, onReplaceCoach, onRemoveStudent, onTransferStudent, onDeleteBatch, errorSetter }) {
   const roster = useQuery({ queryKey: ["batch-roster", batch.id], queryFn: () => api.get(`/batches/${batch.id}/roster`) });
   const [selectedIds, setSelectedIds] = useState([]);
+  const [studentsOpen, setStudentsOpen] = useState(false);
   const [coachId, setCoachId] = useState("");
   const [transferTargets, setTransferTargets] = useState({});
+  const studentListRef = useRef(null);
+  const eligibleStudents = useQuery({
+    queryKey: ["batch-eligible-students", batch.program?.id || batch.id],
+    queryFn: () => api.get(`/batches/${batch.id}/eligible-students`),
+    enabled: studentsOpen,
+  });
   const remaining = Math.max(0, batch.capacity - batch.studentCount);
+  const studentRows = eligibleStudents.data || [];
+  const studentVirtualizer = useVirtualizer({
+    count: studentRows.length,
+    getScrollElement: () => studentListRef.current,
+    estimateSize: () => 58,
+    overscan: 8,
+    getItemKey: (index) => studentRows[index]?.userId || index,
+  });
 
   async function assignSelected() {
     try {
@@ -336,8 +352,62 @@ function AdminBatchCard({ batch, allBatches, coaches, availableStudents, onAssig
         </section>
 
         <section className="mt-4 rounded-2xl border border-line bg-white p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold text-pitch">Add approved players</h3><p className="mt-0.5 text-xs text-ink/55">Only players without a batch are listed. {remaining} {remaining === 1 ? "place" : "places"} available.</p></div><span className="rounded-full bg-fairway/10 px-2.5 py-1 text-xs font-semibold text-fairway">{selectedIds.length} selected</span></div>
-          {availableStudents.length ? <><div className="mt-3 max-h-52 space-y-1 overflow-y-auto rounded-xl border border-line p-2">{availableStudents.map((student) => <label key={student.userId} className={`flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-sm transition ${selectedIds.includes(student.userId) ? "bg-fairway/10" : "hover:bg-cream"}`}><input type="checkbox" checked={selectedIds.includes(student.userId)} disabled={!selectedIds.includes(student.userId) && (remaining === 0 || selectedIds.length >= remaining)} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...current, student.userId] : current.filter((id) => id !== student.userId))} /><span className="min-w-0 flex-1 truncate text-pitch">{student.name}</span><span className="shrink-0 text-xs text-ink/50">{student.registrationId}</span></label>)}</div><Button className="mt-3 w-full sm:w-auto" disabled={!selectedIds.length || !remaining} onClick={assignSelected}>Assign {selectedIds.length || "selected"} {selectedIds.length === 1 ? "player" : "players"}</Button></> : <p className="mt-3 rounded-xl bg-cream/70 p-3 text-xs text-ink/55">No unassigned approved players available.</p>}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-pitch">Add approved players</h3>
+              <p className="mt-0.5 text-xs text-ink/55">Only unassigned, approved players registered for {batch.program?.name || "this program"} are listed. {remaining} {remaining === 1 ? "place" : "places"} available.</p>
+            </div>
+            <span className="rounded-full bg-fairway/10 px-2.5 py-1 text-xs font-semibold text-fairway">{selectedIds.length} selected</span>
+          </div>
+          <Button variant="ghost" className="mt-3 w-full sm:w-auto" aria-expanded={studentsOpen} onClick={() => setStudentsOpen((open) => !open)}>
+            {studentsOpen ? "Hide student list" : "Choose students"}
+          </Button>
+          {studentsOpen ? (
+            <>
+              {eligibleStudents.isLoading ? <div className="mt-3"><Spinner /></div> : null}
+              {eligibleStudents.isError ? (
+                <div className="mt-3 flex flex-wrap items-center gap-3" role="alert">
+                  <ErrorNote error={eligibleStudents.error} />
+                  <Button variant="ghost" onClick={() => eligibleStudents.refetch()}>Retry</Button>
+                </div>
+              ) : null}
+              {!eligibleStudents.isLoading && !eligibleStudents.isError && studentRows.length ? (
+                <>
+                  <div ref={studentListRef} className="mt-3 max-h-64 overflow-y-auto overscroll-contain rounded-xl border border-line p-2">
+                    <div style={{ height: `${studentVirtualizer.getTotalSize()}px`, position: "relative" }}>
+                      {studentVirtualizer.getVirtualItems().map((virtualRow) => {
+                        const student = studentRows[virtualRow.index];
+                        return (
+                          <label
+                            key={virtualRow.key}
+                            ref={studentVirtualizer.measureElement}
+                            data-index={virtualRow.index}
+                            className={`absolute left-0 top-0 flex w-full cursor-pointer items-start gap-3 rounded-lg px-2.5 py-2 text-sm transition sm:items-center ${selectedIds.includes(student.userId) ? "bg-fairway/10" : "hover:bg-cream"}`}
+                            style={{ transform: `translateY(${virtualRow.start}px)` }}
+                          >
+                            <input
+                              className="mt-1 shrink-0 sm:mt-0"
+                              type="checkbox"
+                              checked={selectedIds.includes(student.userId)}
+                              disabled={!selectedIds.includes(student.userId) && (remaining === 0 || selectedIds.length >= remaining)}
+                              onChange={(event) => setSelectedIds((current) => event.target.checked ? [...current, student.userId] : current.filter((id) => id !== student.userId))}
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-medium text-pitch">{student.name}</span>
+                              <span className="block truncate text-xs text-ink/55">{student.email || "No email available"}</span>
+                            </span>
+                            <span className="shrink-0 pt-0.5 text-right text-xs text-ink/50 sm:pt-0">{student.registrationId}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <Button className="mt-3 w-full sm:w-auto" disabled={!selectedIds.length || !remaining} onClick={assignSelected}>Assign {selectedIds.length || "selected"} {selectedIds.length === 1 ? "player" : "players"}</Button>
+                </>
+              ) : null}
+              {!eligibleStudents.isLoading && !eligibleStudents.isError && !studentRows.length ? <p className="mt-3 rounded-xl bg-cream/70 p-3 text-xs text-ink/55">No unassigned approved students are registered for this program.</p> : null}
+            </>
+          ) : null}
         </section>
         <div className="mt-4 flex justify-end"><Button variant="danger" onClick={() => onDeleteBatch(batch)}>Delete batch</Button></div>
       </div>
@@ -351,7 +421,7 @@ export function BatchesPage() {
   const batches = useQuery({ queryKey: ["batches"], queryFn: () => api.get("/batches") });
   const programs = useQuery({ queryKey: ["programs"], queryFn: () => api.get("/programs"), enabled: session.data?.role === "admin" });
   const coaches = useQuery({ queryKey: ["coaches-manage"], queryFn: () => api.get("/coaches/manage"), enabled: session.data?.role === "admin" });
-  const students = useQuery({ queryKey: ["approved-students", "unassigned"], queryFn: () => api.getPage("/students?status=approved&unassigned=true&limit=100"), enabled: session.data?.role === "admin" });
+  const students = useQuery({ queryKey: ["approved-students", "unassigned"], queryFn: () => api.getPage("/students?status=approved&unassigned=true&limit=1"), enabled: session.data?.role === "admin" });
   const [batchFile, setBatchFile] = useState(null);
   const [uploadProgress, setUploadProgress] = useState(null);
   const [savingBatch, setSavingBatch] = useState(false);
@@ -380,7 +450,7 @@ export function BatchesPage() {
       form.reset();
       setBatchFile(null);
       setError(null);
-      await Promise.all(["batches", "students", "stats"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
+      await Promise.all(["batches", "students", "batch-eligible-students", "stats"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
     } catch (err) {
       setError(err);
     } finally {
@@ -390,7 +460,7 @@ export function BatchesPage() {
   }
 
   async function refreshBatchData() {
-    await Promise.all(["batches", "students", "approved-students", "stats", "batch-roster"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
+    await Promise.all(["batches", "students", "approved-students", "batch-eligible-students", "stats", "batch-roster"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
   }
   async function assignCoach(batchId, userId) {
     await api.post(`/batches/${batchId}/coaches`, { userId });
@@ -467,7 +537,7 @@ export function BatchesPage() {
       ) : null}
       <div className="mt-7 flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-serif text-2xl text-pitch">{admin ? "Squad overview" : "Your squad"}</h2><p className="mt-1 text-sm text-ink/60">{batches.data?.length || 0} {batches.data?.length === 1 ? "batch" : "batches"} | {admin ? `${students.data?.meta?.total ?? 0} approved players without a batch` : "roster and capacity update after each change"}.</p></div><Button variant="ghost" onClick={() => batches.refetch()}>Refresh</Button></div>
       <div className="mt-4 grid gap-5 xl:grid-cols-2">
-        {(batches.data || []).map((batch) => admin ? <AdminBatchCard key={batch.id} batch={batch} allBatches={batches.data || []} coaches={coaches.data || []} availableStudents={students.data?.data || []} onAssignStudents={assignStudents} onAssignCoach={assignCoach} onRemoveCoach={removeCoach} onReplaceCoach={replaceCoach} onRemoveStudent={removeStudent} onTransferStudent={transferStudent} onDeleteBatch={deleteBatch} errorSetter={setError} /> : <article key={batch.id} className="rounded-3xl border border-line bg-paper p-5"><h2 className="font-serif text-2xl text-pitch">{batch.name}</h2><p className="mt-2 text-sm">{batch.program?.name} | {batch.schedule}</p><p className="text-sm text-ink/70">{batch.studentCount}/{batch.capacity} players | {batch.startDate} to {batch.endDate}</p></article>)}
+        {(batches.data || []).map((batch) => admin ? <AdminBatchCard key={batch.id} batch={batch} allBatches={batches.data || []} coaches={coaches.data || []} onAssignStudents={assignStudents} onAssignCoach={assignCoach} onRemoveCoach={removeCoach} onReplaceCoach={replaceCoach} onRemoveStudent={removeStudent} onTransferStudent={transferStudent} onDeleteBatch={deleteBatch} errorSetter={setError} /> : <article key={batch.id} className="rounded-3xl border border-line bg-paper p-5"><h2 className="font-serif text-2xl text-pitch">{batch.name}</h2><p className="mt-2 text-sm">{batch.program?.name} | {batch.schedule}</p><p className="text-sm text-ink/70">{batch.studentCount}/{batch.capacity} players | {batch.startDate} to {batch.endDate}</p></article>)}
       </div>
       {!batches.data?.length && !batches.isLoading ? <div className="mt-6"><Empty title="No batch" body="The office creates a batch and then assigns people to it." /></div> : null}
     </section>

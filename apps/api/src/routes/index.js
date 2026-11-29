@@ -207,6 +207,9 @@ router.patch("/batches/:id", ...admin, validateBody(batchSchema), asyncHandler(a
 router.delete("/batches/:id", ...admin, asyncHandler(async (req, res) => {
   res.json({ data: await batches.removeBatch(req.user, req.params.id) });
 }));
+router.get("/batches/:id/eligible-students", ...admin, asyncHandler(async (req, res) => {
+  res.json({ data: await batches.listEligibleStudents(req.user, req.params.id) });
+}));
 router.post("/batches/:id/coaches", ...admin, validateBody(assignUserSchema), asyncHandler(async (req, res) => {
   res.json({ data: await batches.assignCoach(req.user, req.params.id, req.body.userId) });
 }));

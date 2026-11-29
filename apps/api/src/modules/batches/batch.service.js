@@ -7,6 +7,7 @@ import { presentBatch } from "../../utils/presenters.js";
 import { sanitizePlain } from "../../utils/sanitize.js";
 import { syncBatchConversation } from "../chat/chat.service.js";
 import { deleteAcademyImage } from "../../utils/cloudinaryAssets.js";
+import { eligibleStudentFilter } from "./batchFilters.js";
 
 async function withCounts(batches) {
   const ids = batches.map((batch) => batch._id ?? batch.id);
@@ -29,6 +30,25 @@ export async function listBatches(actor) {
     .select("name programId coachIds schedule capacity status startDate endDate imageUrl imagePublicId deletedAt createdAt")
     .populate("programId", "name").populate("coachIds", "name").sort({ startDate: -1 }).lean();
   return withCounts(batches);
+}
+
+export async function listEligibleStudents(actor, batchId) {
+  if (actor.role !== "admin") throw new ApiError(403, "FORBIDDEN", "Only an admin can view eligible students");
+  const batch = await Batch.findOne({ _id: batchId, deletedAt: null }).select("programId");
+  if (!batch) throw new ApiError(404, "NOT_FOUND", "Batch not found");
+  const profiles = await StudentProfile.find(eligibleStudentFilter(batch.programId))
+    .select("userId registrationId")
+    .populate({ path: "userId", select: "name email", match: { role: "student", deletedAt: null } })
+    .sort({ createdAt: -1 })
+    .lean();
+  return profiles
+    .filter((profile) => profile.userId)
+    .map((profile) => ({
+      userId: String(profile.userId._id),
+      name: profile.userId.name || "",
+      email: profile.userId.email || "",
+      registrationId: profile.registrationId,
+    }));
 }
 
 export async function createBatch(actor, input) {
