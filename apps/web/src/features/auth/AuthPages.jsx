@@ -12,7 +12,7 @@ import { EMAIL_VERIFICATION_ENQUIRY_MESSAGE } from "../../lib/contactPrefill.js"
 function AuthShell({ title, description, children, sideTitle = "Train with purpose.", sideText = "Admissions, squads, attendance and academy communication in one secure place." }) {
   return (
     <section className="auth-shell min-h-[calc(100vh-72px)] px-4 py-10 md:py-16">
-      <PageTitle title={title} description={description} />
+      <PageTitle title={title} description={description} robots="noindex, nofollow" />
       <div className="mx-auto grid max-w-5xl overflow-hidden rounded-4xl border border-line/80 bg-paper/95 lg:min-h-155 lg:grid-cols-[.78fr_1.22fr]">
         <aside className="hero-grid hidden min-h-155 flex-col justify-between p-9 text-cream lg:flex">
           <div><span className="grid h-12 w-12 place-items-center rounded-full border border-gold/40 bg-gold/10 font-serif text-gold">NP</span></div>

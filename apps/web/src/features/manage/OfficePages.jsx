@@ -26,16 +26,16 @@ function bannerErrorMessage(error, action = "complete this action") {
 
 export function StudentsPage() {
   const session = useSession();
+  const admin = session.data?.role === "admin";
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [selectedStudentId, setSelectedStudentId] = useState("");
-  const students = useQuery({ queryKey: ["students", page, search, session.data?.role], queryFn: () => api.getPage(`/students?${new URLSearchParams({ page: String(page), limit: "30", ...(search ? { q: search } : {}) })}`) });
+  const students = useQuery({ queryKey: ["students", page, search, session.data?.role], queryFn: () => api.getPage(`/students?${new URLSearchParams({ page: String(page), limit: "30", ...(admin ? { view: "admin-directory" } : {}), ...(search ? { q: search } : {}) })}`) });
   const programs = useQuery({ queryKey: ["programs-all"], queryFn: () => api.get("/programs/all"), enabled: session.data?.role === "admin" });
-  const refresh = useInvalidate(["students", "stats"]);
+  const refresh = useInvalidate(["students", "stats", "admissions"]);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState(null);
   const [errors, setErrors] = useState({});
-  const admin = session.data?.role === "admin";
   const rows = students.data?.data || [];
   const selectedStudent = admin ? rows.find((student) => student.userId === selectedStudentId) : null;
 
@@ -88,7 +88,20 @@ export function StudentsPage() {
         {admin ? <Button onClick={() => setOpen(true)}>Add player</Button> : null}
       </div>
       <ErrorNote error={error} />
-      {admin ? <input className={`${inputClass} mt-4 max-w-md`} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); setSelectedStudentId(""); }} placeholder="Search players" aria-label="Search players" /> : null}
+      {admin ? (
+        <div className="mt-4 max-w-xl">
+          <label htmlFor="student-directory-search" className="mb-1.5 block text-sm font-medium text-pitch">Find students</label>
+          <input
+            id="student-directory-search"
+            className={inputClass}
+            value={search}
+            onChange={(event) => { setSearch(event.target.value); setPage(1); setSelectedStudentId(""); }}
+            placeholder="Search by name, email, phone, program or registration ID"
+            aria-label="Search students by name, email, phone, program or registration ID"
+          />
+          <p className="mt-1.5 text-xs leading-5 text-ink/60">Use a program name to find all matching students.</p>
+        </div>
+      ) : null}
       {students.isLoading ? <Spinner /> : null}
       {selectedStudent ? (
         <section className="hidden" aria-labelledby="selected-student-heading">

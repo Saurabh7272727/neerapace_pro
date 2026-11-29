@@ -11,6 +11,8 @@ import { presentStudent } from "../../utils/presenters.js";
 import { sanitizePlain } from "../../utils/sanitize.js";
 import { syncBatchConversation } from "../chat/chat.service.js";
 import { disconnectUserSockets } from "../../sockets/io.js";
+import { admissionFilterCounts, matchesAdmissionFilter } from "./admissionFilters.js";
+import { ADMIN_DIRECTORY_STATUSES, buildStudentProfileSearch, buildStudentProgramSearch, buildStudentUserSearch } from "./studentSearch.js";
 
 const studentPopulate = [
   { path: "userId", select: "name email phone status avatar" },
@@ -31,14 +33,16 @@ export async function listAdmissions(query) {
   const profiles = await StudentProfile.find(filter)
     .select("userId registrationId dateOfBirth gender address guardianName guardianPhone guardianEmail programId admissionStatus batchId reviewNote createdAt")
     .populate(studentPopulate).sort({ createdAt: -1 }).lean();
-  const filtered = q
+  const searchFiltered = q
     ? profiles.filter((profile) => {
         const haystack = `${profile.registrationId} ${profile.userId?.name || ""} ${profile.userId?.email || ""}`.toLowerCase();
         return haystack.includes(q.toLowerCase());
       })
     : profiles;
+  const counts = admissionFilterCounts(searchFiltered);
+  const filtered = searchFiltered.filter((profile) => matchesAdmissionFilter(profile, query.filter));
   const slice = filtered.slice(skip, skip + limit);
-  return { items: slice.map(presentStudent), meta: { page, limit, total: filtered.length } };
+  return { items: slice.map(presentStudent), meta: { page, limit, total: filtered.length, counts } };
 }
 
 export async function decideAdmission(actor, userId, { decision, note }) {
@@ -75,18 +79,37 @@ export async function listStudentsFor(actor, query) {
   } else if (actor.role === "student") {
     filter = { userId: actor.id };
   }
+  const adminDirectory = actor.role === "admin" && query.view === "admin-directory";
+  if (adminDirectory) {
+    const visibleUsers = await User.find({
+      role: "student",
+      deletedAt: null,
+      status: { $in: ADMIN_DIRECTORY_STATUSES },
+    }).select("_id").lean();
+    filter.userId = { $in: visibleUsers.map((user) => user._id) };
+  }
   if (actor.role === "admin" && query.status) filter.admissionStatus = query.status;
   if (actor.role === "admin" && query.unassigned === "true") {
     filter.batchId = null;
     filter.admissionStatus = "approved";
   }
   if (q) {
-    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const matchingUsers = await User.find({ role: "student", deletedAt: null, name: { $regex: escaped, $options: "i" } }).select("_id").lean();
-    filter.$or = [
-      { registrationId: { $regex: escaped, $options: "i" } },
-      { userId: { $in: matchingUsers.map((user) => user._id) } },
-    ];
+    const userSearch = adminDirectory
+      ? {
+          role: "student",
+          deletedAt: null,
+          ...buildStudentUserSearch(q, true),
+        }
+      : { role: "student", deletedAt: null, ...buildStudentUserSearch(q) };
+    const matchingUsers = await User.find(userSearch).select("_id").lean();
+    const matchingPrograms = adminDirectory
+      ? await Program.find(buildStudentProgramSearch(q)).select("_id").lean()
+      : [];
+    filter.$or = buildStudentProfileSearch(
+      q,
+      matchingUsers.map((user) => user._id),
+      matchingPrograms.map((program) => program._id),
+    );
   }
   const [profiles, total] = await Promise.all([
     StudentProfile.find(filter)

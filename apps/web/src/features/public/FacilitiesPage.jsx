@@ -69,7 +69,7 @@ export function FacilitiesPage() {
   const content = readFacilityContent(page.data.bodyHtml);
   return (
     <main className="overflow-hidden">
-      <PageTitle title={page.data.title || "Facilities"} description={page.data.heroSubtitle} />
+      <PageTitle title={page.data.title || "Training Facilities"} description={page.data.heroSubtitle || "Explore cricket training facilities at Neera Pace Cricket Academy."} path="/facilities" />
       <section className="relative isolate overflow-hidden bg-pitch-dark text-white">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 opacity-30" style={{ backgroundImage: "linear-gradient(rgba(255,255,255,.055) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.055) 1px, transparent 1px)", backgroundSize: "38px 38px" }} />
         <div aria-hidden="true" className="pointer-events-none absolute -right-36 -top-52 -z-10 h-[34rem] w-[34rem] rounded-full border border-gold/20 bg-fairway/10 blur-3xl" />

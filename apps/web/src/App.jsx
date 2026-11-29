@@ -19,6 +19,7 @@ export function App() {
   return (
     <>
       <ScrollToTop />
+      <PrivateRouteSeo />
       <GlobalLoading />
       <Routes>
         <Route element={<PublicLayout />}>
@@ -73,6 +74,20 @@ function ScrollToTop() {
 
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [pathname]);
+
+  return null;
+}
+
+function PrivateRouteSeo() {
+  const { pathname } = useLocation();
+
+  useLayoutEffect(() => {
+    if (!pathname.startsWith("/app/")) return;
+    document.title = "Academy account · Neera Pace";
+    const robots = document.querySelector('meta[name="robots"]');
+    if (robots) robots.setAttribute("content", "noindex, nofollow");
+    document.head.querySelector('link[rel="canonical"]')?.remove();
   }, [pathname]);
 
   return null;

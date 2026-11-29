@@ -18,9 +18,17 @@ function usePage(slug) {
 export function HomePage() {
   const page = usePage("home");
   const programs = useQuery({ queryKey: ["programs"], queryFn: () => api.get("/programs") });
+  const siteUrl = String(import.meta.env.VITE_SITE_URL || "").trim().replace(/\/+$/, "");
+  const homeSchema = {
+    "@context": "https://schema.org",
+    "@type": "SportsActivityLocation",
+    name: "Neera Pace Cricket Academy",
+    description: "Cricket coaching programs, admissions and academy training.",
+    ...(siteUrl ? { url: `${siteUrl}/` } : {}),
+  };
   return (
     <div>
-      <PageTitle title="Home" description="Neera Pace Cricket Academy trains age-group and adult squads." />
+      <PageTitle title="Cricket Coaching & Academy Training" description="Train with Neera Pace Cricket Academy through age-group and adult cricket coaching programs." path="/" structuredData={homeSchema} />
       <section className="hero-grid relative overflow-hidden text-cream">
         <div className="absolute inset-0 opacity-20" style={{ backgroundImage: "linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px)", backgroundSize: "44px 44px" }} />
         <div className="relative mx-auto grid max-w-7xl gap-8 px-4 py-9 sm:gap-10 sm:px-5 sm:py-16 lg:grid-cols-[1.08fr_.92fr] lg:gap-12 lg:px-8 lg:py-28">
@@ -74,7 +82,7 @@ export function StoryPage({ slug }) {
   if (page.error) return <div className="mx-auto max-w-3xl px-4 py-16"><ErrorNote error={page.error} /></div>;
   return (
     <article className="mx-auto max-w-3xl px-4 py-16">
-      <PageTitle title={page.data.title} description={page.data.heroSubtitle} />
+      <PageTitle title={page.data.title || "About"} description={page.data.heroSubtitle || "Learn about Neera Pace Cricket Academy."} path="/about" />
       <p className="text-sm uppercase tracking-[0.18em] text-fairway">{page.data.title}</p>
       <h1 className="mt-2 font-serif text-5xl text-pitch">{page.data.heroTitle}</h1>
       <p className="mt-4 text-lg text-ink/75">{page.data.heroSubtitle}</p>
@@ -106,8 +114,9 @@ export function ProgramsPage({ showHeading = true }) {
     <section className={`np-programs-scope mx-auto max-w-6xl px-4 lg:px-8 ${showHeading ? "py-12 sm:px-6 sm:py-16" : "pb-0 pt-0"}`}>
       {showHeading ? (
         <PageTitle
-          title="Programs"
-          description="Age-group and adult cricket programs at Neera Pace."
+          title="Cricket Coaching Programs"
+          description="Explore age-group and adult cricket coaching programs at Neera Pace Cricket Academy."
+          path="/programs"
         />
       ) : null}
 
@@ -328,7 +337,7 @@ export function CoachesPage() {
   const coaches = useQuery({ queryKey: ["coaches"], queryFn: () => api.get("/coaches") });
   return (
     <section className="mx-auto max-w-6xl px-4 py-16">
-      <PageTitle title="Coaches" description="Coaches at Neera Pace Cricket Academy." />
+      <PageTitle title="Cricket Coaches" description="Meet the coaches and cricket specialists at Neera Pace Cricket Academy." path="/coaches" />
       <h1 className="font-serif text-5xl text-pitch">{page.data?.heroTitle || "Coaches"}</h1>
       <p className="mt-3 max-w-2xl text-ink/75">{page.data?.heroSubtitle}</p>
       {coaches.isLoading ? <Spinner /> : null}
@@ -356,7 +365,7 @@ export function GalleryPage() {
     <>
 
       <section className="w-full overflow-hidden bg-[#0B1120] py-10 text-slate-100 antialiased selection:bg-emerald-600 selection:text-white sm:py-12 lg:py-14">
-        <PageTitle title="Gallery" description="Photographs from Neera Pace." />
+        <PageTitle title="Academy Gallery" description="View training, match and academy photographs from Neera Pace Cricket Academy." path="/gallery" />
 
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <header className="mb-8 flex flex-col justify-between gap-4 border-b border-slate-800 pb-6 sm:mb-10 sm:flex-row sm:items-end">
@@ -462,7 +471,7 @@ export function ContactPage() {
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-      <PageTitle title="Contact" description="Contact Neera Pace Cricket Academy." />
+      <PageTitle title="Contact & Admissions" description="Contact Neera Pace Cricket Academy for admissions, net trials and academy visits." path="/contact" />
 
       {/* Top Editorial Header */}
       <div className="max-w-2xl border-b border-line pb-8">

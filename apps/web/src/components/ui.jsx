@@ -5,12 +5,54 @@ export function cx(...parts) {
   return parts.filter(Boolean).join(" ");
 }
 
-export function PageTitle({ title, description }) {
+export function PageTitle({ title, description, path = "", robots = "index, follow", structuredData = null }) {
   useEffect(() => {
     document.title = title ? `${title} · Neera Pace` : "Neera Pace Cricket Academy";
-    const meta = document.querySelector('meta[name="description"]');
-    if (meta && description) meta.setAttribute("content", description);
-  }, [title, description]);
+    const setMeta = (selector, attribute, value) => {
+      let element = document.head.querySelector(selector);
+      if (!element) {
+        element = document.createElement("meta");
+        const [key, rawName] = selector.match(/^\[([^=]+)="([^"]+)"\]$/)?.slice(1) || [];
+        if (key && rawName) element.setAttribute(key, rawName);
+        document.head.appendChild(element);
+      }
+      element.setAttribute(attribute, value);
+    };
+
+    if (description) setMeta('meta[name="description"]', "content", description);
+    setMeta('meta[name="robots"]', "content", robots);
+    setMeta('meta[property="og:title"]', "content", title ? `${title} · Neera Pace` : "Neera Pace Cricket Academy");
+    if (description) setMeta('meta[property="og:description"]', "content", description);
+    setMeta('meta[name="twitter:title"]', "content", title ? `${title} · Neera Pace` : "Neera Pace Cricket Academy");
+    if (description) setMeta('meta[name="twitter:description"]', "content", description);
+
+    const siteUrl = String(import.meta.env.VITE_SITE_URL || "").trim().replace(/\/+$/, "");
+    let canonical = document.head.querySelector('link[rel="canonical"]');
+    if (siteUrl && path) {
+      if (!canonical) {
+        canonical = document.createElement("link");
+        canonical.setAttribute("rel", "canonical");
+        document.head.appendChild(canonical);
+      }
+      canonical.setAttribute("href", `${siteUrl}${path === "/" ? "/" : `/${path.replace(/^\/+/, "")}`}`);
+      setMeta('meta[property="og:url"]', "content", canonical.href);
+    } else if (canonical) {
+      canonical.remove();
+    }
+
+    let schemaScript = document.head.querySelector('script[data-neerapace-seo="page"]');
+    if (structuredData) {
+      if (!schemaScript) {
+        schemaScript = document.createElement("script");
+        schemaScript.setAttribute("type", "application/ld+json");
+        schemaScript.setAttribute("data-neerapace-seo", "page");
+        document.head.appendChild(schemaScript);
+      }
+      schemaScript.textContent = JSON.stringify(structuredData);
+    } else if (schemaScript) {
+      schemaScript.remove();
+    }
+  }, [title, description, path, robots, structuredData]);
   return null;
 }
 
