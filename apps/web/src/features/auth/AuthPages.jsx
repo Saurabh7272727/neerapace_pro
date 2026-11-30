@@ -118,11 +118,6 @@ export function LoginPage() {
       setError(null);
       return;
     }
-    if (!hasGmailDomain(parsed.data.email)) {
-      setErrors({ email: "Use a Gmail address ending in @gmail.com." });
-      setError(null);
-      return;
-    }
     setErrors({});
     setError(null);
     setEnquiryEmail("");
@@ -199,6 +194,11 @@ export function RegisterPage() {
     const parsed = registerSchema.safeParse(payload);
     if (!parsed.success) {
       setErrors(fieldErrors(parsed.error));
+      setError(null);
+      return;
+    }
+    if (!hasGmailDomain(parsed.data.email)) {
+      setErrors({ email: "Use a Gmail address ending in @gmail.com." });
       setError(null);
       return;
     }
