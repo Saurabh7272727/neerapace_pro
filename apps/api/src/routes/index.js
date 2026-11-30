@@ -37,6 +37,7 @@ import * as chat from "../modules/chat/chat.service.js";
 import * as coaches from "../modules/coaches/coach.service.js";
 import * as content from "../modules/content/content.service.js";
 import * as notifications from "../modules/notifications/notification.service.js";
+import performanceRoutes from "../modules/performance/performance.routes.js";
 import * as stats from "../modules/stats/stats.service.js";
 import * as students from "../modules/students/student.service.js";
 import * as users from "../modules/users/user.service.js";
@@ -61,6 +62,7 @@ function sniffImage(buffer) {
 }
 
 router.use("/auth", authRoutes);
+router.use("/performance", performanceRoutes);
 
 router.get("/pages/:slug", asyncHandler(async (req, res) => {
   res.json({ data: await content.getPublicPage(req.params.slug) });

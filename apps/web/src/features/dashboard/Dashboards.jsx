@@ -5,6 +5,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { Badge, Empty, ErrorNote, PageTitle, Spinner } from "../../components/ui.jsx";
 import { useSession } from "../../hooks/useSession.js";
 import { api } from "../../lib/api.js";
+import { StudentPerformanceReport } from "../performance/StudentPerformanceReport.jsx";
 
 function formatAttendanceDate(date) {
   return new Intl.DateTimeFormat(undefined, {
@@ -73,6 +74,11 @@ export function CoachDashboard() {
 export function StudentDashboard() {
   const session = useSession();
   const profile = session.data?.profile;
+  const performance = useQuery({
+    queryKey: ["performance", "me"],
+    queryFn: () => api.get("/performance/me"),
+    enabled: session.data?.status === "active",
+  });
   const attendanceListRef = useRef(null);
   const attendance = useInfiniteQuery({
     queryKey: ["my-attendance-history"],
@@ -186,6 +192,20 @@ export function StudentDashboard() {
               })}
             </div>
           </div>
+        ) : null}
+      </section>
+      <section className="mt-6 rounded-3xl border border-line bg-paper p-4 sm:p-6">
+        <div className="mb-4">
+          <h2 className="font-serif text-2xl text-pitch">My Performance &amp; Speed</h2>
+          <p className="mt-1 text-sm text-ink/60">Your progress across recorded training sessions.</p>
+        </div>
+        {performance.isLoading ? <div className="grid gap-3 sm:grid-cols-3" aria-label="Loading performance report">
+          {[0, 1, 2].map((item) => <div key={item} className="h-24 animate-pulse rounded-2xl bg-white" />)}
+        </div> : null}
+        {performance.isError ? <ErrorNote error={performance.error} /> : null}
+        {performance.data?.totalSessions ? <StudentPerformanceReport report={performance.data} /> : null}
+        {!performance.isLoading && !performance.isError && !performance.data?.totalSessions ? (
+          <Empty title="Your performance journey starts here" body="No sessions have been logged yet. Your coach will add your speed and training results after practice." />
         ) : null}
       </section>
     </section>

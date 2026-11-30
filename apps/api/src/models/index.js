@@ -5,6 +5,7 @@ export { Counter } from "./Counter.js";
 export { Program } from "./Program.js";
 export { Batch } from "./Batch.js";
 export { Attendance } from "./Attendance.js";
+export { Performance } from "./Performance.js";
 export { Page } from "./Page.js";
 export { GalleryItem } from "./GalleryItem.js";
 export { Banner } from "./Banner.js";

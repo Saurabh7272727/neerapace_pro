@@ -9,6 +9,7 @@ import { ChatPage } from "./features/chat/ChatPage.jsx";
 import { AdminDashboard, CoachDashboard, StudentDashboard } from "./features/dashboard/Dashboards.jsx";
 import { AnnouncementsPage, AttendancePage, BannersAdminPage, BatchesPage, CoachesAdminPage, ContentPage, EnquiriesPage, GalleryAdminPage, ProgramsAdminPage, StudentsPage } from "./features/manage/OfficePages.jsx";
 import { AdmissionsPage } from "./features/manage/AdmissionsPage.jsx";
+import { AdminPerformancePage } from "./features/performance/AdminPerformancePage.jsx";
 import { NotificationsPage } from "./features/notifications/NotificationsPage.jsx";
 import { ProfilePage } from "./features/profile/ProfilePage.jsx";
 import { CoachesPage, ContactPage, GalleryPage, HomePage, ProgramsPage, StoryPage } from "./features/public/PublicPages.jsx";
@@ -54,6 +55,9 @@ export function App() {
               <Route path="app/content" element={<ContentPage />} />
               <Route path="app/banners" element={<BannersAdminPage />} />
               <Route path="app/gallery" element={<GalleryAdminPage />} />
+            </Route>
+            <Route element={<RequireAuth roles={["admin", "coach"]} />}>
+              <Route path="app/performance" element={<AdminPerformancePage />} />
             </Route>
             <Route element={<RequireAuth roles={["coach"]} />}>
               <Route path="app/coach" element={<CoachDashboard />} />

@@ -166,6 +166,48 @@ export const attendanceHistoryQuerySchema = z.object({
   { message: "Both cursor values must be provided together" },
 );
 
+export const performanceBatchSchema = z.enum(["U-14", "U-16", "U-19", "Senior"]);
+const performanceSessionDateSchema = z.iso.date();
+export const performanceCategorySchema = z.enum(["Bowling", "Batting", "Fielding", "Fitness", "All-Round"]);
+export const performanceDeliveryTypeSchema = z.enum([
+  "Outswinger",
+  "Inswinger",
+  "Yorker",
+  "Bouncer",
+  "Slow Ball",
+  "Off-Spin",
+  "Leg-Spin",
+  "Stock Ball",
+  "N/A",
+]);
+
+export const createPerformanceSchema = z.object({
+  studentId: objectIdSchema,
+  sessionDate: performanceSessionDateSchema.optional().default(() => new Date().toISOString().slice(0, 10)),
+  batch: performanceBatchSchema.optional(),
+  category: performanceCategorySchema.optional().default("Bowling"),
+  topBowlingSpeed: z.number().min(40).max(175).optional(),
+  avgBowlingSpeed: z.number().min(40).max(175).optional(),
+  deliveryType: performanceDeliveryTypeSchema.optional().default("Stock Ball"),
+  performanceRating: z.number().min(1).max(10),
+  fitnessScore: z.number().min(1).max(10).optional(),
+  coachRemarks: z.string().trim().max(600).optional(),
+});
+
+export const updatePerformanceSchema = createPerformanceSchema
+  .partial()
+  .omit({ studentId: true })
+  .extend({
+    sessionDate: performanceSessionDateSchema.optional(),
+    category: performanceCategorySchema.optional(),
+    deliveryType: performanceDeliveryTypeSchema.optional(),
+  });
+
+export const performanceDirectoryQuerySchema = z.object({
+  batch: performanceBatchSchema.optional(),
+  search: z.string().trim().max(80).optional().default(""),
+});
+
 export const enquirySchema = z.object({
   name: z.string().trim().min(2).max(80),
   email: emailSchema,
