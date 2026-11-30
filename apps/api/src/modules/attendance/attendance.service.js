@@ -60,16 +60,62 @@ export async function listAttendance(actor, query) {
   }
   const rows = await Attendance.find(filter).sort({ date: -1 }).limit(500).lean();
   const studentIds = [...new Set(rows.map((row) => String(row.studentId)))];
-  const students = await User.find({ _id: { $in: studentIds } }).select("name").lean();
+  const students = await User.find({ _id: { $in: studentIds } }).select("name email").lean();
   const names = new Map(students.map((student) => [String(student._id), student.name]));
+  const emails = new Map(students.map((student) => [String(student._id), student.email]));
   return rows.map((row) => ({
     id: String(row._id),
     batchId: String(row.batchId),
     studentId: String(row.studentId),
     studentName: names.get(String(row.studentId)) || "",
+    studentEmail: emails.get(String(row.studentId)) || "",
     date: row.date,
     status: row.status,
   }));
+}
+
+export async function attendanceDailySummary(actor, query) {
+  if (!canViewBatchAttendance(actor.role)) throw new ApiError(403, "FORBIDDEN", "You cannot view this report");
+  if (!query.batchId) throw new ApiError(400, "BATCH", "Choose a batch");
+  const batch = await assertBatchVisible(actor, query.batchId);
+  const to = query.to || todayUtc();
+  const from = query.from || new Date(new Date(`${to}T00:00:00.000Z`).getTime() - 29 * 86400000).toISOString().slice(0, 10);
+  const fromTime = Date.parse(`${from}T00:00:00.000Z`);
+  const toTime = Date.parse(`${to}T00:00:00.000Z`);
+  const isValidDate = (value, timestamp) => Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value;
+  const rangeDays = Math.floor((toTime - fromTime) / 86400000) + 1;
+  if (!isValidDate(from, fromTime) || !isValidDate(to, toTime) || rangeDays < 1 || rangeDays > 90) {
+    throw new ApiError(400, "DATE_RANGE", "Choose a date range of 1 to 90 days");
+  }
+
+  const [counts, totalStudents] = await Promise.all([
+    Attendance.aggregate([
+      { $match: { batchId: batch._id, date: { $gte: from, $lte: to } } },
+      { $group: { _id: { date: "$date", status: "$status" }, count: { $sum: 1 } } },
+    ]),
+    StudentProfile.countDocuments({ batchId: batch._id }),
+  ]);
+  const byDate = new Map();
+  for (const row of counts) {
+    const dateCounts = byDate.get(row._id.date) || { present: 0, absent: 0, leave: 0 };
+    dateCounts[row._id.status] = row.count;
+    byDate.set(row._id.date, dateCounts);
+  }
+  const days = [];
+  for (let offset = 0; offset < rangeDays; offset += 1) {
+    const day = new Date(fromTime + offset * 86400000).toISOString().slice(0, 10);
+    days.push({ date: day, ...(byDate.get(day) || { present: 0, absent: 0, leave: 0 }) });
+  }
+  return { batchId: String(batch.id), from, to, totalStudents, days };
+}
+
+export async function deleteBatchAttendance(actor, batchId) {
+  if (actor.role !== "admin") throw new ApiError(403, "FORBIDDEN", "Only an admin can delete attendance");
+  const batch = await assertBatchVisible(actor, batchId);
+  const result = await Attendance.deleteMany({ batchId: batch._id });
+  await cacheDel(cacheKeys.stats);
+  await recordAudit(actor.id, "attendance.batch.delete", String(batch.id), { deletedCount: result.deletedCount });
+  return { ok: true, deletedCount: result.deletedCount };
 }
 
 export async function attendanceSummary(actor, query) {
@@ -97,11 +143,14 @@ export async function attendanceSummary(actor, query) {
 export async function batchRoster(actor, batchId) {
   if (actor.role === "student") throw new ApiError(403, "FORBIDDEN", "Your batch is available from your dashboard");
   const batch = await assertBatchVisible(actor, batchId);
-  const profiles = await StudentProfile.find({ batchId: batch.id }).populate("userId", "name email phone status avatar");
+  const profiles = await StudentProfile.find({ batchId: batch.id })
+    .select("userId registrationId")
+    .populate("userId", "name email")
+    .lean();
   return profiles.map((profile) => ({
     userId: String(profile.userId._id),
-    name: profile.userId.name,
-    email: actor.role === "student" ? undefined : profile.userId.email,
+    name: profile.userId?.name || "",
+    email: profile.userId?.email || "",
     registrationId: profile.registrationId,
   }));
 }

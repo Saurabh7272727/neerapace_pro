@@ -12,6 +12,7 @@ const attendanceSchema = new mongoose.Schema(
 );
 
 attendanceSchema.index({ batchId: 1, studentId: 1, date: 1 }, { unique: true });
+attendanceSchema.index({ batchId: 1, date: 1 });
 attendanceSchema.index({ studentId: 1, date: 1 });
 
 export const Attendance = mongoose.model("Attendance", attendanceSchema);

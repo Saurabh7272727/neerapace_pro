@@ -567,30 +567,111 @@ export function BatchesPage() {
 
 export function AttendancePage() {
   const session = useSession();
-  const batches = useQuery({ queryKey: ["batches"], queryFn: () => api.get("/batches"), enabled: session.data?.role !== "student" });
+  const queryClient = useQueryClient();
+  const listRef = useRef(null);
+  const batches = useQuery({
+    queryKey: ["batches"],
+    queryFn: () => api.get("/batches"),
+    enabled: session.data?.role !== "student",
+    staleTime: 60_000,
+  });
   const [batchId, setBatchId] = useState("");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [marks, setMarks] = useState({});
   const [error, setError] = useState(null);
+  const [notice, setNotice] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const roster = useQuery({
     queryKey: ["roster", batchId],
     queryFn: () => api.get(`/batches/${batchId}/roster`),
     enabled: Boolean(batchId) && session.data?.role !== "student",
+    staleTime: 60_000,
   });
   const records = useQuery({
     queryKey: ["attendance", batchId, date, session.data?.role],
     queryFn: () => api.get(session.data?.role === "student" ? "/attendance" : `/attendance?batchId=${batchId}&date=${date}`),
     enabled: session.data?.role === "student" || Boolean(batchId),
+    staleTime: 30_000,
   });
+  const trendFrom = useMemo(() => {
+    const from = new Date(`${date}T00:00:00.000Z`);
+    from.setUTCDate(from.getUTCDate() - 29);
+    return from.toISOString().slice(0, 10);
+  }, [date]);
+  const trend = useQuery({
+    queryKey: ["attendance-daily-summary", batchId, trendFrom, date],
+    queryFn: () => api.get(`/attendance/daily-summary?batchId=${batchId}&from=${trendFrom}&to=${date}`),
+    enabled: Boolean(batchId) && session.data?.role !== "student",
+    staleTime: 60_000,
+  });
+  const virtualizer = useVirtualizer({
+    count: roster.data?.length || 0,
+    getScrollElement: () => listRef.current,
+    estimateSize: () => 76,
+    overscan: 8,
+    getItemKey: (index) => roster.data?.[index]?.userId || index,
+  });
+  const savedStatuses = useMemo(
+    () => new Map((records.data || []).map((row) => [row.studentId, row.status])),
+    [records.data],
+  );
+  const totals = useMemo(() => (records.data || []).reduce((counts, row) => {
+    counts[row.status] = (counts[row.status] || 0) + 1;
+    return counts;
+  }, { present: 0, absent: 0, leave: 0 }), [records.data]);
+  const chartDays = trend.data?.days || [];
+  const chartMax = Math.max(1, trend.data?.totalStudents || 0, ...chartDays.map((row) => row.present));
+  const chartPoints = chartDays.map((row, index) => {
+    const x = chartDays.length < 2 ? 360 : 24 + (index * 672) / (chartDays.length - 1);
+    const y = 154 - (row.present / chartMax) * 124;
+    return { ...row, x, y };
+  });
+  const chartLine = chartPoints.map((point) => `${point.x},${point.y}`).join(" ");
+
+  useEffect(() => {
+    setMarks({});
+    setError(null);
+    setNotice("");
+  }, [batchId, date]);
 
   async function save() {
-    const rows = (roster.data || []).map((student) => ({ studentId: student.userId, status: marks[student.userId] || "present" }));
+    const students = roster.data || [];
+    if (!students.length) return;
+    const rows = students.map((student) => ({
+      studentId: student.userId,
+      status: marks[student.userId] || savedStatuses.get(student.userId) || "present",
+    }));
+    setSaving(true);
     try {
-      await api.put("/attendance", { batchId, date, records: rows });
-      records.refetch();
+      const updatedRecords = await api.put("/attendance", { batchId, date, records: rows });
+      queryClient.setQueryData(["attendance", batchId, date, session.data?.role], updatedRecords);
+      await queryClient.invalidateQueries({ queryKey: ["attendance-daily-summary", batchId] });
+      setMarks({});
       setError(null);
+      setNotice(`Attendance saved for ${students.length} students on ${date}.`);
     } catch (err) {
       setError(err);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteBatchAttendance() {
+    if (!batchId || !window.confirm("Permanently delete only this batch’s attendance records? Student profiles, batches, and other batches’ attendance will not be changed.")) return;
+    setDeleting(true);
+    try {
+      const result = await api.del(`/attendance/batches/${batchId}`);
+      queryClient.setQueryData(["attendance", batchId, date, session.data?.role], []);
+      await queryClient.invalidateQueries({ queryKey: ["attendance", batchId] });
+      await queryClient.invalidateQueries({ queryKey: ["attendance-daily-summary", batchId] });
+      setMarks({});
+      setError(null);
+      setNotice(`Deleted ${result.deletedCount} attendance records for this batch.`);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -605,31 +686,141 @@ export function AttendancePage() {
         </div>
       ) : (
         <>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <select className={inputClass + " max-w-xs"} value={batchId} onChange={(event) => setBatchId(event.target.value)}>
-              <option value="">Choose a batch</option>
-              {(batches.data || []).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
-            </select>
-            <input className={inputClass + " max-w-xs"} type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <Field label="Batch">
+              <select className={inputClass + " max-w-xs"} value={batchId} onChange={(event) => setBatchId(event.target.value)}>
+                <option value="">Choose a batch</option>
+                {(batches.data || []).map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Attendance date (history is editable)">
+              <input className={inputClass + " max-w-xs"} type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+            </Field>
+            {session.data?.role === "admin" && batchId ? (
+              <Button variant="danger" disabled={deleting || saving} onClick={deleteBatchAttendance}>
+                {deleting ? "Deleting…" : "Delete batch attendance"}
+              </Button>
+            ) : null}
           </div>
           <ErrorNote error={error} />
+          {batches.isError ? <ErrorNote error={batches.error} /> : null}
+          {records.isError ? <ErrorNote error={records.error} /> : null}
+          {notice ? <p className="mt-3 rounded-xl border border-fairway/20 bg-fairway/5 px-4 py-3 text-sm text-fairway" role="status">{notice}</p> : null}
+          {batchId ? (
+            <section className="mt-5 rounded-3xl border border-line bg-paper p-4 sm:p-6" aria-label="Attendance trend">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-serif text-2xl text-pitch">Attendance trend</h2>
+                  <p className="mt-1 text-sm text-ink/60">Present students per day · 30 days ending {date}</p>
+                </div>
+                <p className="rounded-full bg-white px-3 py-1.5 text-xs font-medium text-ink/65">
+                  Batch roster: {trend.data?.totalStudents ?? roster.data?.length ?? "—"}
+                </p>
+              </div>
+              {trend.isLoading ? <div className="mt-5"><Spinner /></div> : null}
+              {trend.isError ? <div className="mt-4"><ErrorNote error={trend.error} /></div> : null}
+              {!trend.isLoading && !trend.isError ? (
+                <div className="mt-4">
+                  <svg className="h-48 w-full overflow-visible" viewBox="0 0 720 190" role="img" aria-label={`Daily present attendance for ${trend.data?.totalStudents || 0} students over 30 days`}>
+                    <line x1="24" y1="30" x2="696" y2="30" stroke="currentColor" className="text-line" strokeDasharray="4 6" />
+                    <line x1="24" y1="92" x2="696" y2="92" stroke="currentColor" className="text-line" strokeDasharray="4 6" />
+                    <line x1="24" y1="154" x2="696" y2="154" stroke="currentColor" className="text-line" />
+                    {chartPoints.length ? (
+                      <>
+                        <polygon points={`24,154 ${chartLine} 696,154`} fill="currentColor" className="text-fairway/10" />
+                        <polyline points={chartLine} fill="none" stroke="currentColor" className="text-fairway" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+                        {chartPoints.map((point) => (
+                          <circle key={point.date} cx={point.x} cy={point.y} r="3" fill="currentColor" className="text-fairway">
+                            <title>{point.date}: {point.present} present, {point.absent} absent, {point.leave} leave</title>
+                          </circle>
+                        ))}
+                      </>
+                    ) : null}
+                    <text x="24" y="178" className="fill-current text-[11px] text-ink/55">{chartDays[0]?.date || trend.data?.from}</text>
+                    <text x="696" y="178" textAnchor="end" className="fill-current text-[11px] text-ink/55">{chartDays[chartDays.length - 1]?.date || trend.data?.to}</text>
+                  </svg>
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {[
+                      ["Present", totals.present, "text-fairway"],
+                      ["Absent", totals.absent, "text-clay"],
+                      ["Leave", totals.leave, "text-gold"],
+                      ["Recorded", (records.data || []).length, "text-pitch"],
+                    ].map(([label, count, tone]) => (
+                      <div key={label} className="rounded-2xl border border-line bg-white px-3 py-3">
+                        <p className="text-xs text-ink/55">{label}</p>
+                        <p className={`mt-1 text-xl font-semibold ${tone}`}>{count}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
           {session.data?.role === "coach" ? (
             <div className="mt-4 space-y-2">
-              {(records.data || []).map((row) => <p key={row.id} className="text-sm">{row.studentName} · {row.status}</p>)}
+              {(records.data || []).map((row) => (
+                <article key={row.id} className="rounded-2xl border border-line bg-paper px-4 py-3">
+                  <p className="font-semibold text-pitch">{row.studentName}</p>
+                  <p className="text-xs text-ink/55">{row.studentEmail}</p>
+                  <p className="mt-1 text-sm capitalize">{row.status}</p>
+                </article>
+              ))}
             </div>
           ) : (
-            <div className="mt-4 space-y-3">
-              {(roster.data || []).map((student) => (
-                <label key={student.userId} className="flex items-center justify-between gap-3 rounded-2xl bg-paper px-4 py-3 text-sm">
-                  <span>{student.name} · {student.registrationId}</span>
-                  <select className={inputClass + " max-w-36"} value={marks[student.userId] || "present"} onChange={(event) => setMarks((current) => ({ ...current, [student.userId]: event.target.value }))}>
-                    <option value="present">Present</option>
-                    <option value="absent">Absent</option>
-                    <option value="leave">Leave</option>
-                  </select>
-                </label>
-              ))}
-              {roster.data?.length ? <Button onClick={save}>Save attendance</Button> : null}
+            <div className="mt-5">
+              {roster.isLoading ? <Spinner /> : null}
+              {roster.isError ? <ErrorNote error={roster.error} /> : null}
+              {!roster.isLoading && !roster.isError && !roster.data?.length && batchId ? <Empty title="No students in this batch" /> : null}
+              {roster.data?.length ? (
+                <>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-serif text-2xl text-pitch">Student attendance</h2>
+                      <p className="text-xs text-ink/55">Name is primary; email is shown below. Choose a past date to review or edit.</p>
+                    </div>
+                    <span className="text-sm text-ink/60">{roster.data.length} students</span>
+                  </div>
+                  <div ref={listRef} className="max-h-[65vh] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-white" aria-busy={records.isFetching}>
+                    <div style={{ height: `${virtualizer.getTotalSize()}px`, position: "relative" }}>
+                      {virtualizer.getVirtualItems().map((virtualRow) => {
+                        const student = roster.data[virtualRow.index];
+                        return (
+                          <label
+                            key={virtualRow.key}
+                            ref={virtualizer.measureElement}
+                            data-index={virtualRow.index}
+                            className="absolute left-0 top-0 flex w-full flex-col gap-3 border-b border-line/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                            style={{ transform: `translateY(${virtualRow.start}px)` }}
+                          >
+                            <span className="min-w-0">
+                              <span className="block truncate font-semibold text-pitch">{student.name}</span>
+                              <span className="block truncate text-xs text-ink/55">{student.email}</span>
+                              {student.registrationId ? <span className="mt-0.5 block text-[11px] text-ink/45">{student.registrationId}</span> : null}
+                            </span>
+                            <select
+                              className={inputClass + " w-full shrink-0 sm:max-w-40"}
+                              aria-label={`Attendance status for ${student.name}`}
+                              value={marks[student.userId] || savedStatuses.get(student.userId) || "present"}
+                              onChange={(event) => setMarks((current) => ({ ...current, [student.userId]: event.target.value }))}
+                              disabled={saving || deleting || records.isLoading || records.isError}
+                            >
+                              <option value="present">Present</option>
+                              <option value="absent">Absent</option>
+                              <option value="leave">Leave</option>
+                            </select>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-xs text-ink/55">Saving updates attendance for this batch and date only.</p>
+                    <Button disabled={saving || deleting || records.isLoading || records.isError} onClick={save}>
+                      {saving ? "Saving attendance…" : `Save attendance for ${roster.data.length} students`}
+                    </Button>
+                  </div>
+                </>
+              ) : null}
             </div>
           )}
         </>

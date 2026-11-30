@@ -241,11 +241,17 @@ router.get("/batches/:id/roster", requireAuth, requireRole("admin", "coach"), as
 router.get("/attendance", requireAuth, validateQuery(attendanceQuerySchema), asyncHandler(async (req, res) => {
   res.json({ data: await attendance.listAttendance(req.user, req.query) });
 }));
+router.get("/attendance/daily-summary", requireAuth, requireRole("admin", "coach"), validateQuery(attendanceQuerySchema), asyncHandler(async (req, res) => {
+  res.json({ data: await attendance.attendanceDailySummary(req.user, req.query) });
+}));
 router.get("/attendance/summary", requireAuth, requireRole("admin", "coach"), validateQuery(attendanceQuerySchema), asyncHandler(async (req, res) => {
   res.json({ data: await attendance.attendanceSummary(req.user, req.query) });
 }));
 router.put("/attendance", ...admin, validateBody(attendanceMarkSchema), asyncHandler(async (req, res) => {
   res.json({ data: await attendance.markAttendance(req.user, req.body) });
+}));
+router.delete("/attendance/batches/:batchId", ...admin, asyncHandler(async (req, res) => {
+  res.json({ data: await attendance.deleteBatchAttendance(req.user, req.params.batchId) });
 }));
 
 router.get("/notifications", requireAuth, asyncHandler(async (req, res) => {
