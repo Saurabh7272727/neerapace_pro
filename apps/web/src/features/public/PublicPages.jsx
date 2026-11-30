@@ -36,6 +36,11 @@ export function HomePage() {
             <div className="home-hero-kicker inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[10px] font-bold uppercase tracking-[0.2em] sm:px-4 sm:text-xs sm:tracking-[0.22em]"><span aria-hidden="true" className="home-hero-kicker-dot h-1.5 w-1.5 rounded-full bg-gold" />Road to India</div>
             <h1 className="home-hero-title mt-5 max-w-[15ch] font-serif text-[clamp(2.65rem,11vw,3.55rem)] leading-[0.98] text-white sm:mt-7 sm:text-5xl sm:leading-[1.02] md:text-7xl">{page.data?.heroTitle || "From the first grip to match day."}</h1>
             <p className="mt-4 max-w-xl text-base leading-7 text-cream/75 sm:mt-6 sm:text-lg sm:leading-8">{page.data?.heroSubtitle || "Small squads. Honest coaching. A clear path from net session to match performance."}</p>
+            {page.data?.bodyHtml ? (
+              <div className="home-hero-copy mt-4 max-w-xl rounded-2xl border border-gold/20 bg-white/[0.04] px-4 py-3.5 text-sm leading-6 text-cream/75 shadow-[0_0_28px_rgba(212,175,55,0.08)] sm:mt-5 sm:px-5 sm:py-4 sm:text-[0.925rem]">
+                <RichText html={page.data.bodyHtml} />
+              </div>
+            ) : null}
             <div className="mt-6 grid gap-2.5 sm:mt-9 sm:flex sm:flex-wrap sm:gap-3">
               <Link to="/register" className="flex w-full items-center justify-center rounded-full bg-gold px-6 py-3.5 text-sm font-semibold text-pitch shadow-xl shadow-gold/20 transition hover:-translate-y-1 sm:w-auto">Start a registration</Link>
               <Link to="/programs" className="flex w-full items-center justify-center rounded-full border border-cream/25 bg-white/5 px-6 py-3.5 text-sm font-medium backdrop-blur transition hover:border-gold/60 sm:w-auto">Explore programs</Link>

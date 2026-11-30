@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { announcementSchema, bannerSchema, batchSchema, coachCreateSchema, coachUpdateSchema, gallerySchema, pageSchema, programSchema, registerSchema, studentUpdateSchema } from "@neerapace/shared";
 import { Badge, Button, Empty, ErrorNote, Field, Modal, PageTitle, PasswordInput, Spinner, inputClass } from "../../components/ui.jsx";
@@ -9,6 +9,7 @@ import { useSession } from "../../hooks/useSession.js";
 import { api, fieldErrors, imageUrl } from "../../lib/api.js";
 import { StudentContactActions } from "./StudentContactActions.jsx";
 import { StudentDetailGrid, StudentDetailPortal } from "./StudentDetailPortal.jsx";
+import { filterEligibleStudents } from "./batchStudentSearch.js";
 
 function useInvalidate(keys) {
   const queryClient = useQueryClient();
@@ -303,6 +304,8 @@ function AdminBatchCard({ batch, allBatches, coaches, onAssignStudents, onAssign
   const roster = useQuery({ queryKey: ["batch-roster", batch.id], queryFn: () => api.get(`/batches/${batch.id}/roster`) });
   const [selectedIds, setSelectedIds] = useState([]);
   const [studentsOpen, setStudentsOpen] = useState(false);
+  const [studentSearch, setStudentSearch] = useState("");
+  const [debouncedStudentSearch, setDebouncedStudentSearch] = useState("");
   const [coachId, setCoachId] = useState("");
   const [transferTargets, setTransferTargets] = useState({});
   const studentListRef = useRef(null);
@@ -312,7 +315,9 @@ function AdminBatchCard({ batch, allBatches, coaches, onAssignStudents, onAssign
     enabled: studentsOpen,
   });
   const remaining = Math.max(0, batch.capacity - batch.studentCount);
-  const studentRows = eligibleStudents.data || [];
+  const studentRows = useMemo(() => {
+    return filterEligibleStudents(eligibleStudents.data || [], debouncedStudentSearch);
+  }, [debouncedStudentSearch, eligibleStudents.data]);
   const studentVirtualizer = useVirtualizer({
     count: studentRows.length,
     getScrollElement: () => studentListRef.current,
@@ -320,6 +325,11 @@ function AdminBatchCard({ batch, allBatches, coaches, onAssignStudents, onAssign
     overscan: 8,
     getItemKey: (index) => studentRows[index]?.userId || index,
   });
+
+  useEffect(() => {
+    const timeout = setTimeout(() => setDebouncedStudentSearch(studentSearch), 250);
+    return () => clearTimeout(timeout);
+  }, [studentSearch]);
 
   async function assignSelected() {
     try {
@@ -348,7 +358,7 @@ function AdminBatchCard({ batch, allBatches, coaches, onAssignStudents, onAssign
 
         <section className="mt-4 rounded-2xl border border-line bg-white p-4">
           <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold text-pitch">Roster</h3><span className="text-xs text-ink/55">{roster.data?.length || 0} players</span></div>
-          {roster.isLoading ? <p className="mt-3 text-xs text-ink/55">Loading roster…</p> : roster.isError ? <button type="button" onClick={() => roster.refetch()} className="mt-3 text-xs font-medium text-clay">Couldn’t load roster · Retry</button> : roster.data?.length ? <div className="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1">{roster.data.map((student) => <div key={student.userId} className="flex flex-col gap-2 rounded-xl bg-cream/70 p-3 sm:flex-row sm:items-center"><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-pitch">{student.name}</p><p className="truncate text-xs text-ink/55">{student.registrationId} · {student.email}</p></div><div className="flex gap-2"><select aria-label={`Transfer ${student.name} to another batch`} className="min-w-0 flex-1 rounded-lg border border-line bg-white px-2 py-2 text-xs sm:max-w-44" value={transferTargets[student.userId] || ""} onChange={(event) => setTransferTargets((current) => ({ ...current, [student.userId]: event.target.value }))}><option value="">Transfer to…</option>{allBatches.filter((target) => target.id !== batch.id).map((target) => <option key={target.id} value={target.id} disabled={target.studentCount >= target.capacity}>{target.name} ({target.studentCount}/{target.capacity})</option>)}</select><Button variant="danger" className="px-3" onClick={() => onRemoveStudent(batch.id, student.userId).catch(errorSetter)}>Remove</Button><Button variant="ghost" className="border border-line px-3" disabled={!transferTargets[student.userId]} onClick={() => onTransferStudent(batch.id, transferTargets[student.userId], student.userId).then(() => setTransferTargets((current) => ({ ...current, [student.userId]: "" }))).catch(errorSetter)}>Move</Button></div></div>)}</div> : <p className="mt-3 text-xs text-ink/55">No players in this batch yet.</p>}
+          {roster.isLoading ? <p className="mt-3 text-xs text-ink/55">Loading roster…</p> : roster.isError ? <button type="button" onClick={() => roster.refetch()} className="mt-3 text-xs font-medium text-clay">Couldn’t load roster · Retry</button> : roster.data?.length ? <div className="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1">{roster.data.map((student) => <div key={student.userId} className="flex flex-col gap-2 rounded-xl bg-cream/70 p-3 sm:flex-row sm:items-center"><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-pitch">{student.name}</p><p className="truncate text-xs text-ink/55">{student.registrationId} · {student.email}</p></div><div className="flex gap-2"><select aria-label={`Transfer ${student.name} to another batch`} className="min-w-0 flex-1 rounded-lg border border-line bg-white px-2 py-2 text-xs sm:max-w-44" value={transferTargets[student.userId] || ""} onChange={(event) => setTransferTargets((current) => ({ ...current, [student.userId]: event.target.value }))}><option value="">Transfer to…</option>{allBatches.filter((target) => target.id !== batch.id && target.program?.id === batch.program?.id).map((target) => <option key={target.id} value={target.id} disabled={target.studentCount >= target.capacity}>{target.name} ({target.studentCount}/{target.capacity})</option>)}</select><Button variant="danger" className="px-3" onClick={() => onRemoveStudent(batch.id, student.userId).catch(errorSetter)}>Remove</Button><Button variant="ghost" className="border border-line px-3" disabled={!transferTargets[student.userId]} onClick={() => onTransferStudent(batch.id, transferTargets[student.userId], student.userId).then(() => setTransferTargets((current) => ({ ...current, [student.userId]: "" }))).catch(errorSetter)}>Move</Button></div></div>)}</div> : <p className="mt-3 text-xs text-ink/55">No players in this batch yet.</p>}
         </section>
 
         <section className="mt-4 rounded-2xl border border-line bg-white p-4">
@@ -364,6 +374,17 @@ function AdminBatchCard({ batch, allBatches, coaches, onAssignStudents, onAssign
           </Button>
           {studentsOpen ? (
             <>
+              <label className="mt-3 block">
+                <span className="sr-only">Search eligible students</span>
+                <input
+                  className={inputClass}
+                  type="search"
+                  value={studentSearch}
+                  onChange={(event) => setStudentSearch(event.target.value)}
+                  placeholder="Search name, email, phone or registration ID"
+                  aria-label="Search students by name, email, phone or registration ID"
+                />
+              </label>
               {eligibleStudents.isLoading ? <div className="mt-3"><Spinner /></div> : null}
               {eligibleStudents.isError ? (
                 <div className="mt-3 flex flex-wrap items-center gap-3" role="alert">
@@ -394,7 +415,7 @@ function AdminBatchCard({ batch, allBatches, coaches, onAssignStudents, onAssign
                             />
                             <span className="min-w-0 flex-1">
                               <span className="block truncate font-medium text-pitch">{student.name}</span>
-                              <span className="block truncate text-xs text-ink/55">{student.email || "No email available"}</span>
+                              <span className="block truncate text-xs text-ink/55">{student.email || "No email available"}{student.phone ? ` · ${student.phone}` : ""}</span>
                             </span>
                             <span className="shrink-0 pt-0.5 text-right text-xs text-ink/50 sm:pt-0">{student.registrationId}</span>
                           </label>
@@ -405,7 +426,7 @@ function AdminBatchCard({ batch, allBatches, coaches, onAssignStudents, onAssign
                   <Button className="mt-3 w-full sm:w-auto" disabled={!selectedIds.length || !remaining} onClick={assignSelected}>Assign {selectedIds.length || "selected"} {selectedIds.length === 1 ? "player" : "players"}</Button>
                 </>
               ) : null}
-              {!eligibleStudents.isLoading && !eligibleStudents.isError && !studentRows.length ? <p className="mt-3 rounded-xl bg-cream/70 p-3 text-xs text-ink/55">No unassigned approved students are registered for this program.</p> : null}
+              {!eligibleStudents.isLoading && !eligibleStudents.isError && !studentRows.length ? <p className="mt-3 rounded-xl bg-cream/70 p-3 text-xs text-ink/55">{debouncedStudentSearch ? "No students match that search in this program." : "No unassigned approved students are registered for this program."}</p> : null}
             </>
           ) : null}
         </section>
@@ -679,33 +700,185 @@ export function AnnouncementsPage() {
   );
 }
 
-export function EnquiriesPage() {
-  const enquiries = useQuery({ queryKey: ["enquiries"], queryFn: () => api.get("/enquiries") });
-  const refresh = useInvalidate(["enquiries", "stats"]);
+function EnquiryCard({ item, onDelete, deleting, onStatusChange }) {
+  const touchStart = useRef(null);
+  function onTouchEnd(event) {
+    if (!touchStart.current || !event.changedTouches.length) return;
+    const deltaX = event.changedTouches[0].clientX - touchStart.current.x;
+    const deltaY = event.changedTouches[0].clientY - touchStart.current.y;
+    touchStart.current = null;
+    if (deltaX < -80 && Math.abs(deltaY) < 60) onDelete(item);
+  }
+
   return (
-    <section>
-      <PageTitle title="Enquiries" />
-      <h1 className="font-serif text-4xl text-pitch">Enquiries</h1>
-      <div className="mt-6 space-y-3">
-        {(enquiries.data || []).map((item) => (
-          <article key={item.id} className="rounded-3xl border border-line bg-paper p-5">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="font-serif text-2xl">{item.name}</h2>
-              <Badge>{item.status}</Badge>
-            </div>
-            <p className="text-sm">{item.email} {item.phone}</p>
-            <p className="mt-2 text-sm">{item.message}</p>
-            <div className="mt-3 flex gap-2">
-              <Button variant="ghost" onClick={() => api.patch(`/enquiries/${item.id}`, { status: "read" }).then(refresh)}>Mark read</Button>
-              <Button variant="ghost" onClick={() => api.patch(`/enquiries/${item.id}`, { status: "closed" }).then(refresh)}>Close</Button>
-            </div>
-          </article>
-        ))}
+    <article
+      className="rounded-3xl border border-line bg-paper p-4 shadow-sm transition-colors sm:p-5"
+      onTouchStart={(event) => {
+        const touch = event.touches[0];
+        touchStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
+      }}
+      onTouchEnd={onTouchEnd}
+      onTouchCancel={() => { touchStart.current = null; }}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="break-words font-serif text-xl text-pitch sm:text-2xl">{item.name}</h2>
+          <p className="mt-1 break-all text-sm text-ink/70">{item.email}{item.phone ? ` · ${item.phone}` : ""}</p>
+        </div>
+        <Badge>{item.status}</Badge>
       </div>
-    </section>
+      <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-ink/80">{item.message}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button variant="ghost" onClick={() => onStatusChange(item.id, "read")}>Mark read</Button>
+        <Button variant="ghost" onClick={() => onStatusChange(item.id, "closed")}>Close</Button>
+        <Button variant="danger" className="hidden sm:inline-flex" disabled={deleting} onClick={() => onDelete(item)}>
+          {deleting ? "Deleting…" : "Delete"}
+        </Button>
+        <span className="ml-auto text-[11px] text-ink/50 sm:hidden">Swipe left to delete</span>
+        <button type="button" className="sr-only focus:not-sr-only" disabled={deleting} onClick={() => onDelete(item)}>Delete enquiry from {item.name}</button>
+      </div>
+    </article>
   );
 }
 
+export function EnquiriesPage() {
+  const queryClient = useQueryClient();
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
+  const listRef = useRef(null);
+  const recoveryListRef = useRef(null);
+  const enquiries = useInfiniteQuery({
+    queryKey: ["enquiries"],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => api.getPage(`/enquiries?page=${pageParam}&limit=30`),
+    getNextPageParam: (lastPage) => (
+      lastPage.meta.page * lastPage.meta.limit < lastPage.meta.total ? lastPage.meta.page + 1 : undefined
+    ),
+  });
+  const recoveries = useQuery({
+    queryKey: ["enquiry-recovery"],
+    queryFn: () => api.get("/enquiries/recovery"),
+    enabled: recoveryOpen,
+  });
+  const deleteEnquiry = useMutation({
+    mutationFn: (id) => api.del(`/enquiries/${id}`),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["enquiries"] }),
+        queryClient.invalidateQueries({ queryKey: ["enquiry-recovery"] }),
+        queryClient.invalidateQueries({ queryKey: ["stats"] }),
+      ]);
+    },
+  });
+  const restoreEnquiry = useMutation({
+    mutationFn: (id) => api.post(`/enquiries/${id}/recover`),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["enquiries"] }),
+        queryClient.invalidateQueries({ queryKey: ["enquiry-recovery"] }),
+        queryClient.invalidateQueries({ queryKey: ["stats"] }),
+      ]);
+    },
+  });
+  const updateEnquiryStatus = useMutation({
+    mutationFn: ({ id, status }) => api.patch(`/enquiries/${id}`, { status }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["enquiries"] }),
+  });
+  const enquiriesList = enquiries.data?.pages.flatMap((page) => page.data) || [];
+  const recoveryList = recoveries.data || [];
+  const listVirtualizer = useVirtualizer({
+    count: enquiriesList.length + (enquiries.hasNextPage ? 1 : 0),
+    getScrollElement: () => listRef.current,
+    estimateSize: () => 190,
+    overscan: 6,
+    getItemKey: (index) => enquiriesList[index]?.id || `enquiry-loading-${index}`,
+  });
+  const recoveryVirtualizer = useVirtualizer({
+    count: recoveryList.length,
+    getScrollElement: () => recoveryListRef.current,
+    estimateSize: () => 210,
+    overscan: 6,
+    getItemKey: (index) => recoveryList[index]?.id || `recovery-${index}`,
+  });
+  const visibleEnquiryRows = listVirtualizer.getVirtualItems();
+  const lastEnquiryIndex = visibleEnquiryRows[visibleEnquiryRows.length - 1]?.index ?? -1;
+
+  useEffect(() => {
+    if (enquiries.hasNextPage && !enquiries.isFetchingNextPage && lastEnquiryIndex >= enquiriesList.length - 5) {
+      void enquiries.fetchNextPage();
+    }
+  }, [enquiries.fetchNextPage, enquiries.hasNextPage, enquiries.isFetchingNextPage, enquiriesList.length, lastEnquiryIndex]);
+
+  function confirmDelete(item) {
+    if (!window.confirm(`Delete the enquiry from ${item.name}? It can be recovered for 48 hours.`)) return;
+    deleteEnquiry.mutate(item.id);
+  }
+
+  return (
+    <section>
+      <PageTitle title="Enquiries" />
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="font-serif text-4xl text-pitch">Enquiries</h1>
+          <p className="mt-2 text-sm text-ink/65">Review and manage contact requests. Deleted enquiries can be recovered for 48 hours.</p>
+        </div>
+        <Button variant="ghost" aria-expanded={recoveryOpen} onClick={() => setRecoveryOpen((open) => !open)}>
+          {recoveryOpen ? "Hide recovery" : "Recover enquiries"}{recoveryOpen && recoveryList.length ? ` (${recoveryList.length})` : ""}
+        </Button>
+      </div>
+      {deleteEnquiry.isError ? <div className="mt-4"><ErrorNote error={deleteEnquiry.error} /></div> : null}
+      {restoreEnquiry.isError ? <div className="mt-4"><ErrorNote error={restoreEnquiry.error} /></div> : null}
+      {updateEnquiryStatus.isError ? <div className="mt-4"><ErrorNote error={updateEnquiryStatus.error} /></div> : null}
+      {enquiries.isError ? <div className="mt-4 flex flex-wrap items-center gap-3"><ErrorNote error={enquiries.error} /><Button variant="ghost" onClick={() => enquiries.refetch()}>Retry</Button></div> : null}
+      {recoveryOpen ? (
+        <section className="mt-5 rounded-3xl border border-gold/25 bg-gold/5 p-4 sm:p-5" aria-label="Recover deleted enquiries">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div><h2 className="font-serif text-2xl text-pitch">Recently deleted</h2><p className="mt-1 text-sm text-ink/65">Recovery copies automatically expire after 48 hours.</p></div>
+            <Button variant="ghost" onClick={() => recoveries.refetch()} disabled={recoveries.isFetching}>Refresh</Button>
+          </div>
+          {recoveries.isLoading ? <div className="mt-3"><Spinner /></div> : null}
+          {recoveries.isError ? <div className="mt-3"><ErrorNote error={recoveries.error} /></div> : null}
+          {!recoveries.isLoading && !recoveries.isError && !recoveryList.length ? <p className="mt-3 text-sm text-ink/60">No enquiries are available to recover.</p> : null}
+          {recoveryList.length ? (
+            <div ref={recoveryListRef} className="mt-4 max-h-[50vh] overflow-y-auto overscroll-contain">
+              <div style={{ height: `${recoveryVirtualizer.getTotalSize()}px`, position: "relative" }}>
+                {recoveryVirtualizer.getVirtualItems().map((virtualRow) => {
+                  const item = recoveryList[virtualRow.index];
+                  return (
+                    <div key={virtualRow.key} ref={recoveryVirtualizer.measureElement} data-index={virtualRow.index} className="absolute left-0 top-0 w-full pb-3" style={{ transform: `translateY(${virtualRow.start}px)` }}>
+                      <article className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-paper p-4">
+                        <div className="min-w-0"><p className="truncate font-semibold text-pitch">{item.name}</p><p className="break-all text-xs text-ink/60">{item.email}</p><p className="mt-1 text-xs text-ink/50">Deleted {new Date(item.deletedAt).toLocaleString()}</p></div>
+                        <Button disabled={restoreEnquiry.isPending} onClick={() => restoreEnquiry.mutate(item.id)}>{restoreEnquiry.isPending && restoreEnquiry.variables === item.id ? "Restoring…" : "Restore"}</Button>
+                      </article>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+      {enquiries.isLoading ? <div className="mt-5"><Spinner /></div> : null}
+      <div ref={listRef} className="mt-5 max-h-[70vh] overflow-y-auto overscroll-contain" aria-busy={enquiries.isFetchingNextPage}>
+        <div style={{ height: `${listVirtualizer.getTotalSize()}px`, position: "relative" }}>
+          {visibleEnquiryRows.map((virtualRow) => {
+            const item = enquiriesList[virtualRow.index];
+            if (!item) {
+              return <div key={virtualRow.key} className="absolute left-0 top-0 w-full py-4 text-center text-sm text-ink/60" style={{ transform: `translateY(${virtualRow.start}px)` }}>Loading more enquiries…</div>;
+            }
+            return (
+              <div key={virtualRow.key} ref={listVirtualizer.measureElement} data-index={virtualRow.index} className="absolute left-0 top-0 w-full pb-3" style={{ transform: `translateY(${virtualRow.start}px)` }}>
+                <EnquiryCard item={item} onDelete={confirmDelete} deleting={deleteEnquiry.isPending && deleteEnquiry.variables === item.id} onStatusChange={(id, status) => updateEnquiryStatus.mutate({ id, status })} />
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {enquiries.isFetchNextPageError ? <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><ErrorNote error={enquiries.error} /><Button variant="ghost" onClick={() => enquiries.fetchNextPage()}>Retry loading</Button></div> : null}
+      {!enquiries.isLoading && !enquiriesList.length && !enquiries.isError ? <div className="mt-6"><Empty title="No enquiries" body="New website contact requests will appear here." /></div> : null}
+      {enquiries.data?.pages[0]?.meta ? <p className="mt-3 text-sm text-ink/60">Loaded {enquiriesList.length} of {enquiries.data.pages[0].meta.total} enquiries{enquiries.hasNextPage ? " · scroll down to load more" : ""}.</p> : null}
+    </section>
+  );
+}
 export function ContentPage() {
   const pages = useQuery({ queryKey: ["pages"], queryFn: () => api.get("/pages") });
   const [slug, setSlug] = useState("home");

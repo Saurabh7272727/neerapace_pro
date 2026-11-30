@@ -54,6 +54,24 @@ export async function cacheGet(key) {
   return readMemory(key);
 }
 
+export async function cacheKeysByPrefix(prefix) {
+  if (mode === "redis" && client) {
+    const keys = [];
+    let cursor = "0";
+    do {
+      const [nextCursor, batch] = await client.scan(cursor, "MATCH", `${prefix}*`, "COUNT", 100);
+      cursor = nextCursor;
+      keys.push(...batch);
+    } while (cursor !== "0");
+    return keys;
+  }
+  const keys = [];
+  for (const [key] of memory) {
+    if (readMemory(key) !== null && key.startsWith(prefix)) keys.push(key);
+  }
+  return keys;
+}
+
 export async function cacheGetDel(key) {
   if (mode === "redis" && client) {
     return client.eval(
@@ -111,6 +129,15 @@ export async function cacheSet(key, value, ttlSeconds) {
     return;
   }
   memory.set(key, { value: String(value), expiresAt: Date.now() + ttlSeconds * 1000 });
+}
+
+export async function cacheSetIfAbsent(key, value, ttlSeconds) {
+  if (mode === "redis" && client) {
+    return (await client.set(key, value, "EX", ttlSeconds, "NX")) === "OK";
+  }
+  if (readMemory(key) !== null) return false;
+  memory.set(key, { value: String(value), expiresAt: Date.now() + ttlSeconds * 1000 });
+  return true;
 }
 
 export async function cacheDel(...keys) {

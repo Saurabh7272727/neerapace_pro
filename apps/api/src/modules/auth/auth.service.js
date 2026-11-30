@@ -109,7 +109,12 @@ export async function verifyEmail({ email, otp }) {
       userId: String(user.id),
     });
   }
-  return { email: user.email, status: user.status };
+  const session = await createSession(user);
+  return {
+    ...session,
+    email: user.email,
+    status: user.status,
+  };
 }
 
 export async function resendOtp({ email, purpose }) {

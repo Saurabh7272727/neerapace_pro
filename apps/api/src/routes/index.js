@@ -143,8 +143,17 @@ router.get("/enquiries", ...admin, asyncHandler(async (req, res) => {
   const result = await content.listEnquiries(req.query);
   res.json({ data: result.items, meta: result.meta });
 }));
+router.get("/enquiries/recovery", ...admin, asyncHandler(async (_req, res) => {
+  res.json({ data: await content.listRecoverableEnquiries() });
+}));
+router.post("/enquiries/:id/recover", ...admin, asyncHandler(async (req, res) => {
+  res.json({ data: await content.recoverEnquiry(req.params.id) });
+}));
 router.patch("/enquiries/:id", ...admin, validateBody(enquiryStatusSchema), asyncHandler(async (req, res) => {
   res.json({ data: await content.updateEnquiry(req.params.id, req.body.status) });
+}));
+router.delete("/enquiries/:id", ...admin, asyncHandler(async (req, res) => {
+  res.json({ data: await content.deleteEnquiry(req.params.id) });
 }));
 
 router.get("/announcements/public", asyncHandler(async (_req, res) => {

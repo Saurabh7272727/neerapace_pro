@@ -321,6 +321,39 @@ button:disabled {
   color: var(--color-fairway);
 }
 
+.home-hero-copy .rich {
+  color: rgba(255, 255, 255, .76);
+}
+
+.home-hero-copy .rich p,
+.home-hero-copy .rich ul {
+  margin: .35rem 0;
+}
+
+.home-hero-copy .rich h2,
+.home-hero-copy .rich h3,
+.home-hero-copy .rich strong {
+  color: #f5d477;
+  text-shadow: 0 0 16px rgba(245, 212, 119, .18);
+}
+
+.home-hero-copy .rich h2 {
+  font-size: 1.05rem;
+  margin: .25rem 0 .45rem;
+}
+
+.home-hero-copy .rich h3 {
+  font-family: var(--font-serif);
+  font-size: .98rem;
+  margin: .25rem 0 .35rem;
+}
+
+.home-hero-copy .rich a {
+  color: #f5d477;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .global-loading {
   position: fixed;
   z-index: 100;

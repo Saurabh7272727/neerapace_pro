@@ -177,23 +177,28 @@ export function AdmissionsPage() {
         onClose={() => setSelectedAdmissionId("")}
         footer={selectedAdmission && (
           selectedAdmission.status === "pending_email"
+          || selectedAdmission.admissionStatus === "rejected"
           || !["approved", "rejected"].includes(selectedAdmission.admissionStatus)
         ) ? <>
-          {selectedAdmission.status === "pending_email" ? (
+          {selectedAdmission.status === "pending_email" || selectedAdmission.admissionStatus === "rejected" ? (
             <Button
               variant="danger"
               disabled={removeStudent.isPending}
               onClick={() => {
-                if (!window.confirm("Permanently delete this student and their profile, attendance, notifications and chat data? This cannot be undone.")) return;
+                const subject = selectedAdmission.admissionStatus === "rejected" ? "rejected student" : "student";
+                if (!window.confirm(`Permanently delete this ${subject} and their profile, attendance, notifications and chat data? This cannot be undone.`)) return;
                 removeStudent.mutate(selectedAdmission.userId);
               }}
             >
               {removeStudent.isPending ? "Deleting…" : "Permanently delete"}
             </Button>
           ) : null}
-          {selectedAdmission.status !== "pending_email" && !["approved", "rejected"].includes(selectedAdmission.admissionStatus) ? <>
-            <Button variant="danger" disabled={decision.isPending} onClick={() => decision.mutate({ userId: selectedAdmission.userId, decision: "rejected", note: "Please contact the office if you want to reapply." })}>Reject</Button>
-            <Button disabled={decision.isPending} onClick={() => decision.mutate({ userId: selectedAdmission.userId, decision: "approved", note: "" })}>Approve</Button>
+          {selectedAdmission.status !== "pending_email" && selectedAdmission.admissionStatus !== "approved" ? <>
+            {selectedAdmission.admissionStatus !== "rejected" ? <Button variant="danger" disabled={decision.isPending} onClick={() => decision.mutate({ userId: selectedAdmission.userId, decision: "rejected", note: "Please contact the office if you want to reapply." })}>Reject</Button> : null}
+            <Button disabled={decision.isPending} onClick={() => {
+              if (selectedAdmission.admissionStatus === "rejected" && !window.confirm("Approve this previously rejected application?")) return;
+              decision.mutate({ userId: selectedAdmission.userId, decision: "approved", note: "" });
+            }}>Approve</Button>
           </> : null}
         </> : null}
       >

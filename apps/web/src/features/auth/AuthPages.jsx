@@ -8,6 +8,7 @@ import { api, fieldErrors } from "../../lib/api.js";
 import { homeForRole } from "../../lib/access.js";
 import { useQuery } from "@tanstack/react-query";
 import { EMAIL_VERIFICATION_ENQUIRY_MESSAGE } from "../../lib/contactPrefill.js";
+import { hasGmailDomain } from "./registrationEmail.js";
 
 function AuthShell({ title, description, children, sideTitle = "Train with purpose.", sideText = "Admissions, squads, attendance and academy communication in one secure place." }) {
   return (
@@ -114,6 +115,11 @@ export function LoginPage() {
     const parsed = loginSchema.safeParse(payload);
     if (!parsed.success) {
       setErrors(fieldErrors(parsed.error));
+      setError(null);
+      return;
+    }
+    if (!hasGmailDomain(parsed.data.email)) {
+      setErrors({ email: "Use a Gmail address ending in @gmail.com." });
       setError(null);
       return;
     }
@@ -266,7 +272,10 @@ export function RegisterPage() {
           <legend className="px-2 font-serif text-xl text-pitch">Player account</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Player name" error={errors.name}><input className={inputClass} name="name" autoComplete="name" placeholder="Full name" /></Field>
-            <Field label="Email address" error={errors.email}><input className={inputClass} name="email" type="email" autoComplete="email" placeholder="you@example.com" /></Field>
+            <Field label="Email address" error={errors.email}>
+              <input className={inputClass} name="email" type="email" autoComplete="email" placeholder="you@gmail.com" />
+              <span className="mt-1 block text-xs text-ink/50">Use an email address ending in @gmail.com.</span>
+            </Field>
             <Field label="Phone number" error={errors.phone}><input className={inputClass} name="phone" type="tel" autoComplete="tel" placeholder="Include country code if needed" /></Field>
             <Field label="Create password" error={errors.password}>
               <PasswordInput className={inputClass} name="password" autoComplete="new-password" placeholder="At least 8 characters" />
@@ -334,19 +343,35 @@ export function RegisterPage() {
 
 export function VerifyPage() {
   const [params] = useSearchParams();
-  const [message, setMessage] = useState("");
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   async function onSubmit(event) {
     event.preventDefault();
     const payload = { ...Object.fromEntries(new FormData(event.currentTarget).entries()), purpose: "verify" };
     const parsed = verifyOtpSchema.safeParse(payload);
     if (!parsed.success) return setError({ message: "Enter the email and the 6-digit code." });
+    setError(null);
+    setSubmitting(true);
     try {
       const result = await api.post("/auth/verify-otp", parsed.data);
-      setMessage(result.status === "pending_approval" ? "Email confirmed. The office will review the application." : "Email confirmed.");
-      setError(null);
+      await queryClient.cancelQueries({ queryKey: ["me"] });
+      let session;
+      try {
+        session = await api.get("/auth/me");
+      } catch (sessionError) {
+        if (sessionError.status === 401) {
+          throw new Error("Your email was verified, but this browser did not keep the sign-in session. Use the HTTPS site, or set COOKIE_SECURE=false for local HTTP development.");
+        }
+        throw sessionError;
+      }
+      queryClient.setQueryData(["me"], session);
+      navigate(homeForRole(session.role || result.user.role));
     } catch (err) {
       setError(err);
+    } finally {
+      setSubmitting(false);
     }
   }
   return (
@@ -355,8 +380,7 @@ export function VerifyPage() {
         <Field label="Email"><input className={inputClass} name="email" defaultValue={params.get("email") || ""} /></Field>
         <Field label="Code"><input className={inputClass} name="otp" inputMode="numeric" autoComplete="one-time-code" /></Field>
         <ErrorNote error={error} />
-        {message ? <p className="text-sm text-fairway">{message} <Link to="/login">Sign in</Link></p> : null}
-        <Button type="submit">Verify</Button>
+        <Button type="submit" disabled={submitting}>{submitting ? "Verifying…" : "Verify"}</Button>
       </form>
     </AuthShell>
   );

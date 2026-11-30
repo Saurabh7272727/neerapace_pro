@@ -79,6 +79,12 @@ describe("http guard rails", () => {
     expect(response.body.error.code).toBe("CSRF");
   });
 
+  it("protects enquiry recovery data from unauthenticated requests", async () => {
+    const response = await request(app).get("/api/enquiries/recovery");
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe("AUTH_REQUIRED");
+  });
+
   it("validates an enquiry after a csrf token is issued", async () => {
     const agent = request.agent(app);
     const csrf = await agent.get("/api/auth/csrf");

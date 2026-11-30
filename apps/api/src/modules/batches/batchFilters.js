@@ -5,3 +5,7 @@ export function eligibleStudentFilter(programId) {
     batchId: null,
   };
 }
+
+export function isStudentInBatchProgram(studentProgramId, batchProgramId) {
+  return String(studentProgramId) === String(batchProgramId);
+}

@@ -7,7 +7,7 @@ import { presentBatch } from "../../utils/presenters.js";
 import { sanitizePlain } from "../../utils/sanitize.js";
 import { syncBatchConversation } from "../chat/chat.service.js";
 import { deleteAcademyImage } from "../../utils/cloudinaryAssets.js";
-import { eligibleStudentFilter } from "./batchFilters.js";
+import { eligibleStudentFilter, isStudentInBatchProgram } from "./batchFilters.js";
 
 async function withCounts(batches) {
   const ids = batches.map((batch) => batch._id ?? batch.id);
@@ -38,7 +38,7 @@ export async function listEligibleStudents(actor, batchId) {
   if (!batch) throw new ApiError(404, "NOT_FOUND", "Batch not found");
   const profiles = await StudentProfile.find(eligibleStudentFilter(batch.programId))
     .select("userId registrationId")
-    .populate({ path: "userId", select: "name email", match: { role: "student", deletedAt: null } })
+    .populate({ path: "userId", select: "name email phone", match: { role: "student", deletedAt: null } })
     .sort({ createdAt: -1 })
     .lean();
   return profiles
@@ -47,6 +47,7 @@ export async function listEligibleStudents(actor, batchId) {
       userId: String(profile.userId._id),
       name: profile.userId.name || "",
       email: profile.userId.email || "",
+      phone: profile.userId.phone || "",
       registrationId: profile.registrationId,
     }));
 }
@@ -121,9 +122,12 @@ export async function removeCoachFromBatch(actor, batchId, userId) {
 
 export async function assignStudent(actor, batchId, userId) {
   const batch = await Batch.findOne({ _id: batchId, deletedAt: null });
-  const profile = await StudentProfile.findOne({ userId, admissionStatus: "approved" });
+  const profile = await StudentProfile.findOne({ userId, admissionStatus: "approved" }).select("programId batchId");
   if (!batch) throw new ApiError(404, "NOT_FOUND", "Batch not found");
   if (!profile) throw new ApiError(400, "STUDENT", "Only approved students can join a batch");
+  if (!isStudentInBatchProgram(profile.programId, batch.programId)) {
+    throw new ApiError(400, "PROGRAM", "Only students registered for this batch's program can join it");
+  }
   const count = await StudentProfile.countDocuments({ batchId: batch.id });
   const alreadyThere = String(profile.batchId || "") === String(batch.id);
   if (!alreadyThere && count >= batch.capacity) throw new ApiError(400, "CAPACITY", "This batch is full");
@@ -155,9 +159,12 @@ export async function assignStudents(actor, batchId, userIds) {
   const profiles = await StudentProfile.find({
     userId: { $in: uniqueUserIds },
     admissionStatus: "approved",
-  }).select("userId batchId");
+  }).select("userId batchId programId");
   if (profiles.length !== uniqueUserIds.length) {
     throw new ApiError(400, "STUDENT", "One or more selected players are no longer eligible for a batch");
+  }
+  if (profiles.some((profile) => !isStudentInBatchProgram(profile.programId, batch.programId))) {
+    throw new ApiError(400, "PROGRAM", "All selected students must be registered for this batch's program");
   }
   const newProfiles = profiles.filter((profile) => String(profile.batchId || "") !== String(batch.id));
   const currentCount = await StudentProfile.countDocuments({ batchId: batch.id });

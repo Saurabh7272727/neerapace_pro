@@ -50,7 +50,9 @@ router.post("/register", registerLimit, validateBody(registerSchema), asyncHandl
 }));
 
 router.post("/verify-otp", otpLimit, validateBody(verifyOtpSchema), asyncHandler(async (req, res) => {
-  res.json({ data: await auth.verifyEmail(req.body) });
+  const session = await auth.verifyEmail(req.body);
+  setAuthCookies(res, session);
+  res.json({ data: { user: session.user, email: session.email, status: session.status } });
 }));
 
 router.post("/resend-otp", otpLimit, validateBody(resendOtpSchema), asyncHandler(async (req, res) => {
