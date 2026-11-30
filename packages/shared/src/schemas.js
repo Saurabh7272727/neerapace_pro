@@ -157,6 +157,15 @@ export const attendanceQuerySchema = z.object({
   to: dateSchema.optional(),
 });
 
+export const attendanceHistoryQuerySchema = z.object({
+  beforeDate: dateSchema.optional(),
+  beforeId: objectIdSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+}).refine(
+  (query) => Boolean(query.beforeDate) === Boolean(query.beforeId),
+  { message: "Both cursor values must be provided together" },
+);
+
 export const enquirySchema = z.object({
   name: z.string().trim().min(2).max(80),
   email: emailSchema,

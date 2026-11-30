@@ -780,37 +780,50 @@ export function AttendancePage() {
                     </div>
                     <span className="text-sm text-ink/60">{roster.data.length} students</span>
                   </div>
-                  <div ref={listRef} className="max-h-[65vh] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-white" aria-busy={records.isFetching}>
-                    <div style={{ height: `${virtualizer.getTotalSize()}px`, position: "relative" }}>
-                      {virtualizer.getVirtualItems().map((virtualRow) => {
-                        const student = roster.data[virtualRow.index];
-                        return (
-                          <label
-                            key={virtualRow.key}
-                            ref={virtualizer.measureElement}
-                            data-index={virtualRow.index}
-                            className="absolute left-0 top-0 flex w-full flex-col gap-3 border-b border-line/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-                            style={{ transform: `translateY(${virtualRow.start}px)` }}
-                          >
-                            <span className="min-w-0">
-                              <span className="block truncate font-semibold text-pitch">{student.name}</span>
-                              <span className="block truncate text-xs text-ink/55">{student.email}</span>
-                              {student.registrationId ? <span className="mt-0.5 block text-[11px] text-ink/45">{student.registrationId}</span> : null}
-                            </span>
-                            <select
-                              className={inputClass + " w-full shrink-0 sm:max-w-40"}
-                              aria-label={`Attendance status for ${student.name}`}
-                              value={marks[student.userId] || savedStatuses.get(student.userId) || "present"}
-                              onChange={(event) => setMarks((current) => ({ ...current, [student.userId]: event.target.value }))}
-                              disabled={saving || deleting || records.isLoading || records.isError}
+                  <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
+                    <div className="hidden grid-cols-[minmax(0,1.8fr)_minmax(9rem,.8fr)_minmax(11rem,.8fr)] items-center gap-5 bg-pitch px-5 py-3 text-xs font-semibold uppercase tracking-wide text-cream/75 lg:grid">
+                      <span>Student</span>
+                      <span>Registration ID</span>
+                      <span>Attendance</span>
+                    </div>
+                    <div ref={listRef} className="max-h-[65vh] overflow-y-auto overscroll-contain" aria-busy={records.isFetching}>
+                      <div style={{ height: `${virtualizer.getTotalSize()}px`, position: "relative" }}>
+                        {virtualizer.getVirtualItems().map((virtualRow) => {
+                          const student = roster.data[virtualRow.index];
+                          return (
+                            <label
+                              key={virtualRow.key}
+                              ref={virtualizer.measureElement}
+                              data-index={virtualRow.index}
+                              className="absolute left-0 top-0 grid w-full grid-cols-1 gap-3 border-b border-line/70 bg-white px-4 py-3 transition hover:bg-cream/50 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center lg:grid-cols-[minmax(0,1.8fr)_minmax(9rem,.8fr)_minmax(11rem,.8fr)] lg:gap-5 lg:px-5 lg:py-3.5"
+                              style={{ transform: `translateY(${virtualRow.start}px)` }}
                             >
-                              <option value="present">Present</option>
-                              <option value="absent">Absent</option>
-                              <option value="leave">Leave</option>
-                            </select>
-                          </label>
-                        );
-                      })}
+                              <span className="flex min-w-0 items-center gap-3">
+                                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-fairway/10 text-sm font-semibold uppercase text-fairway" aria-hidden="true">
+                                  {student.name?.trim().charAt(0) || "?"}
+                                </span>
+                                <span className="min-w-0">
+                                  <span className="block truncate font-semibold text-pitch">{student.name}</span>
+                                  <span className="block truncate text-xs text-ink/55">{student.email}</span>
+                                  <span className="mt-0.5 block text-[11px] text-ink/45 lg:hidden">{student.registrationId || "No registration ID"}</span>
+                                </span>
+                              </span>
+                              <span className="hidden truncate text-sm text-ink/60 lg:block">{student.registrationId || "—"}</span>
+                              <select
+                                className={inputClass + " w-full shrink-0 sm:max-w-40 lg:max-w-none"}
+                                aria-label={`Attendance status for ${student.name}`}
+                                value={marks[student.userId] || savedStatuses.get(student.userId) || "present"}
+                                onChange={(event) => setMarks((current) => ({ ...current, [student.userId]: event.target.value }))}
+                                disabled={saving || deleting || records.isLoading || records.isError}
+                              >
+                                <option value="present">Present</option>
+                                <option value="absent">Absent</option>
+                                <option value="leave">Leave</option>
+                              </select>
+                            </label>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3">

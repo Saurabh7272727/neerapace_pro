@@ -74,6 +74,32 @@ export async function listAttendance(actor, query) {
   }));
 }
 
+export async function listStudentAttendanceHistory(actor, query) {
+  if (actor.role !== "student") throw new ApiError(403, "FORBIDDEN", "Student attendance history is private");
+  const filter = { studentId: actor.id };
+  if (query.beforeDate && query.beforeId) {
+    filter.$or = [
+      { date: { $lt: query.beforeDate } },
+      { date: query.beforeDate, _id: { $lt: query.beforeId } },
+    ];
+  }
+  const limit = query.limit || 50;
+  const rows = await Attendance.find(filter)
+    .select("date status")
+    .sort({ date: -1, _id: -1 })
+    .limit(limit + 1)
+    .lean();
+  const hasMore = rows.length > limit;
+  const page = rows.slice(0, limit);
+  const lastRow = page[page.length - 1];
+  return {
+    data: page.map((row) => ({ id: String(row._id), date: row.date, status: row.status })),
+    meta: {
+      nextCursor: hasMore && lastRow ? { date: lastRow.date, id: String(lastRow._id) } : null,
+    },
+  };
+}
+
 export async function attendanceDailySummary(actor, query) {
   if (!canViewBatchAttendance(actor.role)) throw new ApiError(403, "FORBIDDEN", "You cannot view this report");
   if (!query.batchId) throw new ApiError(400, "BATCH", "Choose a batch");

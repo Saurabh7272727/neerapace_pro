@@ -1,8 +1,19 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
-import { Badge, Empty, PageTitle, Spinner } from "../../components/ui.jsx";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { Badge, Empty, ErrorNote, PageTitle, Spinner } from "../../components/ui.jsx";
 import { useSession } from "../../hooks/useSession.js";
 import { api } from "../../lib/api.js";
+
+function formatAttendanceDate(date) {
+  return new Intl.DateTimeFormat(undefined, {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+    year: "numeric",
+  }).format(new Date(`${date}T00:00:00.000Z`));
+}
 
 export function AdminDashboard() {
   const stats = useQuery({ queryKey: ["stats"], queryFn: () => api.get("/stats/admin") });
@@ -62,7 +73,48 @@ export function CoachDashboard() {
 export function StudentDashboard() {
   const session = useSession();
   const profile = session.data?.profile;
-  const attendance = useQuery({ queryKey: ["my-attendance"], queryFn: () => api.get("/attendance"), enabled: session.data?.status === "active" });
+  const attendanceListRef = useRef(null);
+  const attendance = useInfiniteQuery({
+    queryKey: ["my-attendance-history"],
+    initialPageParam: null,
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({ limit: "50" });
+      if (pageParam) {
+        params.set("beforeDate", pageParam.date);
+        params.set("beforeId", pageParam.id);
+      }
+      return api.getPage(`/attendance/history?${params.toString()}`);
+    },
+    getNextPageParam: (lastPage) => lastPage.meta.nextCursor || undefined,
+    enabled: session.data?.status === "active",
+    staleTime: 30_000,
+  });
+  const attendanceRows = useMemo(
+    () => attendance.data?.pages.flatMap((page) => page.data) || [],
+    [attendance.data],
+  );
+  const attendanceVirtualizer = useVirtualizer({
+    count: attendanceRows.length + (attendance.hasNextPage ? 1 : 0),
+    getScrollElement: () => attendanceListRef.current,
+    estimateSize: () => 76,
+    overscan: 8,
+    getItemKey: (index) => attendanceRows[index]?.id || `attendance-loading-${index}`,
+  });
+  const virtualAttendanceRows = attendanceVirtualizer.getVirtualItems();
+  const lastVisibleAttendanceIndex = virtualAttendanceRows[virtualAttendanceRows.length - 1]?.index ?? -1;
+  const { fetchNextPage, hasNextPage, isFetchingNextPage } = attendance;
+
+  useEffect(() => {
+    if (
+      lastVisibleAttendanceIndex >= attendanceRows.length - 8
+      && hasNextPage
+      && !isFetchingNextPage
+      && !attendance.isFetchNextPageError
+    ) {
+      fetchNextPage();
+    }
+  }, [attendance.isFetchNextPageError, attendanceRows.length, fetchNextPage, hasNextPage, isFetchingNextPage, lastVisibleAttendanceIndex]);
+
   return (
     <section>
       <PageTitle title="Player" />
@@ -78,13 +130,64 @@ export function StudentDashboard() {
         {profile?.batch ? <p className="mt-2">{profile.batch.name} · {profile.batch.schedule}</p> : <p className="mt-2 text-sm text-ink/70">No batch assigned yet.</p>}
         <p className="mt-2 text-sm">Program: {profile?.program?.name || "—"}</p>
       </article>
-      <div className="mt-6">
-        <h2 className="font-serif text-2xl text-pitch">Recent attendance</h2>
-        {(attendance.data || []).slice(0, 8).map((row) => (
-          <p key={row.id} className="mt-2 text-sm">{row.date} · {row.status}</p>
-        ))}
-        {!attendance.data?.length ? <p className="mt-2 text-sm text-ink/70">Nothing recorded yet.</p> : null}
-      </div>
+      <section className="mt-6 rounded-3xl border border-line bg-paper p-4 sm:p-6">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-serif text-2xl text-pitch">Attendance history</h2>
+            <p className="mt-1 text-sm text-ink/60">Newest dates first. Scroll down to load older records.</p>
+          </div>
+          {attendanceRows.length ? <span className="text-xs text-ink/55">{attendanceRows.length} loaded</span> : null}
+        </div>
+        {attendance.isLoading ? <Spinner /> : null}
+        {attendance.isError ? <ErrorNote error={attendance.error} /> : null}
+        {!attendance.isLoading && !attendance.isError && !attendanceRows.length ? (
+          <Empty title="No attendance yet" body="Your attendance records will appear here after the academy marks them." />
+        ) : null}
+        {attendanceRows.length ? (
+          <div
+            ref={attendanceListRef}
+            className="max-h-[55vh] min-h-32 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-white"
+            aria-busy={attendance.isFetchingNextPage}
+          >
+            <div style={{ height: `${attendanceVirtualizer.getTotalSize()}px`, position: "relative" }}>
+              {virtualAttendanceRows.map((virtualRow) => {
+                const row = attendanceRows[virtualRow.index];
+                if (!row) {
+                  return (
+                    <div
+                      key={virtualRow.key}
+                      className="absolute left-0 top-0 w-full px-4 py-5 text-center text-sm text-ink/60"
+                      style={{ transform: `translateY(${virtualRow.start}px)` }}
+                    >
+                      {attendance.isFetchNextPageError ? (
+                        <button className="font-medium text-fairway underline" type="button" onClick={() => fetchNextPage()}>
+                          Could not load older attendance. Retry
+                        </button>
+                      ) : attendance.isFetchingNextPage ? "Loading older attendance…" : "Scroll to load older records"}
+                    </div>
+                  );
+                }
+                const tone = row.status === "absent" ? "clay" : row.status === "leave" ? "gold" : "pitch";
+                return (
+                  <article
+                    key={virtualRow.key}
+                    ref={attendanceVirtualizer.measureElement}
+                    data-index={virtualRow.index}
+                    className="absolute left-0 top-0 flex w-full items-center justify-between gap-3 border-b border-line/70 px-4 py-3"
+                    style={{ transform: `translateY(${virtualRow.start}px)` }}
+                  >
+                    <div>
+                      <p className="font-semibold text-pitch">{formatAttendanceDate(row.date)}</p>
+                      <p className="text-xs text-ink/50">{row.date}</p>
+                    </div>
+                    <Badge tone={tone}>{row.status}</Badge>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+      </section>
     </section>
   );
 }

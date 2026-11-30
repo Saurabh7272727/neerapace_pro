@@ -7,6 +7,7 @@ import {
   bannerSchema,
   assignUserSchema,
   assignUsersSchema,
+  attendanceHistoryQuerySchema,
   attendanceMarkSchema,
   attendanceQuerySchema,
   batchSchema,
@@ -240,6 +241,9 @@ router.get("/batches/:id/roster", requireAuth, requireRole("admin", "coach"), as
 
 router.get("/attendance", requireAuth, validateQuery(attendanceQuerySchema), asyncHandler(async (req, res) => {
   res.json({ data: await attendance.listAttendance(req.user, req.query) });
+}));
+router.get("/attendance/history", requireAuth, requireRole("student"), validateQuery(attendanceHistoryQuerySchema), asyncHandler(async (req, res) => {
+  res.json(await attendance.listStudentAttendanceHistory(req.user, req.query));
 }));
 router.get("/attendance/daily-summary", requireAuth, requireRole("admin", "coach"), validateQuery(attendanceQuerySchema), asyncHandler(async (req, res) => {
   res.json({ data: await attendance.attendanceDailySummary(req.user, req.query) });
