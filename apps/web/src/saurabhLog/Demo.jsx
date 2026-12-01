@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ProgramsPage } from '../features/public/PublicPages.jsx';
+import { PublicPerformanceShowcase } from '../features/public/PublicPerformanceShowcase.jsx';
 import { PasswordInput } from '../components/ui.jsx';
 /**
  * Self-contained Inline SVG Icon Set
@@ -294,14 +295,6 @@ const PRACTICE_GALLERY = [
         image:
             'https://images.unsplash.com/photo-1624526267942-ab0ff8a3e972?auto=format&fit=crop&w=900&q=80'
     }
-];
-
-const PACE_PROGRESSION = [
-    { month: 'Jul', speed: 118, heightPct: 54 },
-    { month: 'Aug', speed: 121, heightPct: 63 },
-    { month: 'Sep', speed: 125, heightPct: 74 },
-    { month: 'Oct', speed: 129, heightPct: 86 },
-    { month: 'Nov', speed: 132, heightPct: 96 }
 ];
 
 const TESTIMONIALS = [
@@ -679,7 +672,7 @@ export default function App() {
                     </div>
                 </div>
 
-                <ProgramsPage showHeading={false} />
+                <ProgramsPage showHeading={false} showTracking={false} />
             </section>
 
             {/* =====================================================================
@@ -781,109 +774,7 @@ export default function App() {
                                 attendance streaks, bowling speed progression, and coach video feedback notes.
                             </p>
 
-                            {/* Dashboard Preview Card */}
-                            <div className="mt-7 bg-[#111827] border border-[#1F2937] rounded-2xl p-5 sm:p-6">
-                                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#1F2937]">
-                                    <div className="flex items-center gap-3">
-                                        <div className="w-10 h-10 rounded-full bg-[#059669]/20 border border-[#059669]/50 flex items-center justify-center text-sm font-bold text-[#10B981]">
-                                            RK
-                                        </div>
-                                        <div>
-                                            <p className="text-sm font-bold text-[#F8FAFC]">
-                                                Rohan Kulkarni &bull; Pro Pace Batch
-                                            </p>
-                                            <p className="text-xs text-[#94A3B8]">
-                                                Right-Arm Fast-Medium &bull; Member ID #NP-108
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <span className="px-2.5 py-1 rounded-md text-xs font-medium bg-[#0B1120] text-[#F59E0B] border border-[#1F2937]">
-                                        Live Portal View
-                                    </span>
-                                </div>
-
-                                {/* Pace Progression Bars + Attendance Streak */}
-                                <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 mt-5">
-                                    {/* Bowling Pace Progression (118 to 132 km/h) */}
-                                    <div className="sm:col-span-7 bg-[#0B1120] border border-[#1F2937] rounded-xl p-4">
-                                        <div className="flex items-center justify-between">
-                                            <div>
-                                                <p className="text-xs font-semibold text-[#CBD5E1]">
-                                                    Bowling Pace Progression
-                                                </p>
-                                                <p className="text-[11px] text-[#94A3B8] mt-0.5">
-                                                    5-Month Speed Radar Log
-                                                </p>
-                                            </div>
-                                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#10B981]">
-                                                <Icons.TrendingUp className="w-3.5 h-3.5" />
-                                                +14 km/h
-                                            </span>
-                                        </div>
-
-                                        <div className="mt-5 grid grid-cols-5 gap-2.5 items-end h-32 pt-4">
-                                            {PACE_PROGRESSION.map((item, idx) => {
-                                                const isLatest = idx === PACE_PROGRESSION.length - 1;
-                                                return (
-                                                    <div key={item.month} className="flex flex-col items-center h-full justify-end">
-                                                        <span
-                                                            className={`text-[11px] font-semibold mb-1.5 ${isLatest ? 'text-[#10B981]' : 'text-[#94A3B8]'
-                                                                }`}
-                                                        >
-                                                            {item.speed}
-                                                        </span>
-                                                        <div
-                                                            style={{ height: `${item.heightPct}%` }}
-                                                            className={`w-full max-w-[34px] rounded-t-md transition-all ${isLatest
-                                                                ? 'bg-[#059669] border border-[#10B981]'
-                                                                : 'bg-[#1F2937]'
-                                                                }`}
-                                                        />
-                                                        <span className="text-[11px] text-[#94A3B8] mt-1.5">{item.month}</span>
-                                                    </div>
-                                                );
-                                            })}
-                                        </div>
-                                    </div>
-
-                                    {/* Attendance Streak & Session Consistency */}
-                                    <div className="sm:col-span-5 flex flex-col justify-between gap-4">
-                                        <div className="bg-[#0B1120] border border-[#1F2937] rounded-xl p-4">
-                                            <div className="flex items-center justify-between text-xs text-[#94A3B8]">
-                                                <span>Attendance Streak</span>
-                                                <Icons.Calendar className="w-4 h-4 text-[#F59E0B]" />
-                                            </div>
-                                            <p className="text-2xl font-bold text-[#F8FAFC] mt-2">18 Sessions</p>
-                                            <p className="text-xs text-[#10B981] mt-1">94% Monthly Attendance</p>
-                                        </div>
-
-                                        <div className="bg-[#0B1120] border border-[#1F2937] rounded-xl p-4">
-                                            <div className="flex items-center justify-between text-xs text-[#94A3B8]">
-                                                <span>Peak Delivery</span>
-                                                <Icons.Award className="w-4 h-4 text-[#10B981]" />
-                                            </div>
-                                            <p className="text-2xl font-bold text-[#F8FAFC] mt-2">145 km/h</p>
-                                            <p className="text-xs text-[#94A3B8] mt-1">Up from 118 km/h in July</p>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Latest Coach Video Note */}
-                                <div className="mt-5 bg-[#0B1120] border border-[#1F2937] rounded-xl p-4">
-                                    <div className="flex items-center gap-2 text-xs font-semibold text-[#F59E0B]">
-                                        <Icons.Video className="w-4 h-4" />
-                                        <span>Latest Coach Video Note &bull; Turf Net #1</span>
-                                    </div>
-                                    <p className="text-xs sm:text-sm text-[#CBD5E1] mt-2 leading-relaxed">
-                                        &ldquo;Non-bowling arm is staying much taller through the crease now, adding
-                                        natural bounce from back-of-a-length. Focus next week on holding the same
-                                        wrist seam angle with the older ball.&rdquo;
-                                    </p>
-                                    <p className="text-[11px] text-[#94A3B8] mt-2">
-                                        Logged by Head Coach &bull; Video Clip #V-412 Attached
-                                    </p>
-                                </div>
-                            </div>
+                            <PublicPerformanceShowcase />
                         </div>
 
                         {/* Right Side: Head Coach Profile Card + 2 Grounded Testimonials */}

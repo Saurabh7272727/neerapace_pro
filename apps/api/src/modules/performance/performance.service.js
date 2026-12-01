@@ -75,7 +75,7 @@ async function getCoachStudentProfiles(actorUser) {
   return StudentProfile.find({
     batchId: { $in: batchIds },
     admissionStatus: "approved",
-  }).select("userId batchId registrationId").populate("batchId", "name").lean();
+  }).select("userId batchId registrationId performancePublic").populate("batchId", "name").lean();
 }
 
 export async function createRecord(actorUser, payload) {
@@ -138,24 +138,48 @@ export async function deleteRecord(actorUser, recordId) {
   return { id: String(record._id) };
 }
 
-export async function getStudentPerformanceSummary(studentId, limit = 20, actorUser = null) {
+export async function getStudentPerformanceSummary(studentId, limit = 5, actorUser = null, offset = 0) {
   assertObjectId(studentId, "student");
   await assertCoachCanAccessStudent(actorUser, studentId);
-  const [records, student] = await Promise.all([
-    Performance.find({ studentId }).sort({ sessionDate: -1, _id: -1 }).lean(),
+  const [records, summaryResult, student] = await Promise.all([
+    Performance.find({ studentId }).sort({ sessionDate: -1, _id: -1 }).skip(offset).limit(limit).lean(),
+    Performance.aggregate([
+      { $match: { studentId: new mongoose.Types.ObjectId(studentId) } },
+      {
+        $facet: {
+          summary: [{
+            $group: {
+              _id: null,
+              peakSpeed: { $max: "$topBowlingSpeed" },
+              overallAvgSpeed: { $avg: { $ifNull: ["$avgBowlingSpeed", "$topBowlingSpeed"] } },
+              avgRating: { $avg: "$performanceRating" },
+              totalSessions: { $sum: 1 },
+            },
+          }],
+          trend: [
+            { $sort: { sessionDate: -1, _id: -1 } },
+            { $limit: 8 },
+            { $project: { _id: 0, sessionDate: 1, topBowlingSpeed: 1, avgBowlingSpeed: 1 } },
+          ],
+          speedRecords: [
+            { $match: { topBowlingSpeed: { $ne: null } } },
+            { $sort: { sessionDate: -1, _id: -1 } },
+            { $limit: 2 },
+            { $project: { _id: 0, topBowlingSpeed: 1 } },
+          ],
+        },
+      },
+    ]),
     User.findOne({ _id: studentId, role: "student", deletedAt: null }).select("name").lean(),
   ]);
   if (!student) throw new ApiError(404, "STUDENT_NOT_FOUND", "Student not found");
 
-  const speeds = records
-    .map((record) => record.avgBowlingSpeed ?? record.topBowlingSpeed)
-    .filter((speed) => typeof speed === "number");
-  const rated = records.map((record) => record.performanceRating).filter((rating) => typeof rating === "number");
-  const speedRecords = records.filter((record) => record.topBowlingSpeed != null);
+  const summary = summaryResult[0]?.summary[0] || {};
+  const trend = summaryResult[0]?.trend || [];
+  const speedRecords = summaryResult[0]?.speedRecords || [];
   const latestTopSpeed = speedRecords[0]?.topBowlingSpeed ?? null;
   const previousTopSpeed = speedRecords[1]?.topBowlingSpeed ?? null;
-  const trendPoints = records
-    .slice(0, 8)
+  const trendPoints = trend
     .reverse()
     .map((record) => ({
       sessionDate: record.sessionDate,
@@ -164,18 +188,92 @@ export async function getStudentPerformanceSummary(studentId, limit = 20, actorU
 
   return {
     student: { id: String(student._id), name: student.name },
-    peakSpeed: records.reduce(
-      (peak, record) => (record.topBowlingSpeed == null ? peak : Math.max(peak ?? record.topBowlingSpeed, record.topBowlingSpeed)),
-      null,
-    ),
-    overallAvgSpeed: speeds.length ? roundOne(speeds.reduce((sum, speed) => sum + speed, 0) / speeds.length) : null,
+    peakSpeed: summary.peakSpeed ?? null,
+    overallAvgSpeed: roundOne(summary.overallAvgSpeed ?? null),
     latestSpeed: latestTopSpeed,
     speedDelta: latestTopSpeed == null || previousTopSpeed == null ? null : roundOne(latestTopSpeed - previousTopSpeed),
-    avgRating: rated.length ? roundOne(rated.reduce((sum, rating) => sum + rating, 0) / rated.length) : null,
-    totalSessions: records.length,
+    avgRating: roundOne(summary.avgRating ?? null),
+    totalSessions: summary.totalSessions || 0,
+    offset,
     trendPoints,
-    records: records.slice(0, Math.max(0, limit)).map(presentRecord),
+    records: records.map(presentRecord),
   };
+}
+
+export async function setPerformanceVisibility(studentId, isPublic) {
+  assertObjectId(studentId, "student");
+  const profile = await StudentProfile.findOneAndUpdate(
+    { userId: studentId },
+    { $set: { performancePublic: isPublic } },
+    { new: true },
+  ).select("userId performancePublic");
+  if (!profile) throw new ApiError(404, "STUDENT_NOT_FOUND", "Student not found");
+  return { studentId: String(profile.userId), isPublic: profile.performancePublic };
+}
+
+export async function listPublicPerformance() {
+  const profiles = await StudentProfile.find({ performancePublic: true, admissionStatus: "approved" })
+    .select("userId batchId")
+    .populate("batchId", "name coachIds")
+    .sort({ updatedAt: -1 })
+    .limit(50)
+    .lean();
+  if (!profiles.length) return [];
+
+  const userIds = profiles.map((profile) => profile.userId);
+  const coachIds = [...new Set(profiles.flatMap((profile) => profile.batchId?.coachIds || []).map(String))];
+  const [users, coaches, summaries] = await Promise.all([
+    User.find({ _id: { $in: userIds }, role: "student", deletedAt: null, status: "active" })
+      .select("name")
+      .lean(),
+    coachIds.length
+      ? User.find({ _id: { $in: coachIds }, role: "coach", deletedAt: null, status: "active" }).select("name").lean()
+      : [],
+    Performance.aggregate([
+      { $match: { studentId: { $in: userIds } } },
+      { $sort: { sessionDate: -1, _id: -1 } },
+      {
+        $group: {
+          _id: "$studentId",
+          peakSpeed: { $max: "$topBowlingSpeed" },
+          overallAvgSpeed: { $avg: { $ifNull: ["$avgBowlingSpeed", "$topBowlingSpeed"] } },
+          totalSessions: { $sum: 1 },
+          latestSpeed: { $first: { $ifNull: ["$topBowlingSpeed", "$avgBowlingSpeed"] } },
+          lastSessionDate: { $first: "$sessionDate" },
+          trendPoints: {
+            $topN: {
+              output: {
+                sessionDate: "$sessionDate",
+                speed: { $ifNull: ["$topBowlingSpeed", "$avgBowlingSpeed"] },
+              },
+              sortBy: { sessionDate: -1, _id: -1 },
+              n: 5,
+            },
+          },
+        },
+      },
+    ]),
+  ]);
+  const profileByUser = new Map(profiles.map((profile) => [String(profile.userId), profile]));
+  const summaryByUser = new Map(summaries.map((summary) => [String(summary._id), summary]));
+  const coachNameById = new Map(coaches.map((coach) => [String(coach._id), coach.name]));
+  return users.flatMap((user) => {
+    const summary = summaryByUser.get(String(user._id));
+    if (!summary) return [];
+    const profile = profileByUser.get(String(user._id));
+    return [{
+      id: String(user._id),
+      name: user.name,
+      batch: profile?.batchId?.name || "",
+      coaches: (profile?.batchId?.coachIds || []).map((coachId) => coachNameById.get(String(coachId))).filter(Boolean),
+      peakSpeed: summary.peakSpeed ?? null,
+      latestSpeed: summary.latestSpeed ?? null,
+      overallAvgSpeed: roundOne(summary.overallAvgSpeed ?? null),
+      totalSessions: summary.totalSessions,
+      lastSessionDate: summary.lastSessionDate,
+      trendPoints: summary.trendPoints.filter((point) => point.speed != null).reverse(),
+    }];
+  });
 }
 
 export async function listDirectorySummary({ batch, search = "" } = {}, actorUser = null) {
@@ -190,7 +288,7 @@ export async function listDirectorySummary({ batch, search = "" } = {}, actorUse
 
   const userIds = users.map((user) => user._id);
   const [profiles, aggregates] = await Promise.all([
-    coachProfiles || StudentProfile.find({ userId: { $in: userIds } }).select("userId batchId registrationId").populate("batchId", "name").lean(),
+    coachProfiles || StudentProfile.find({ userId: { $in: userIds } }).select("userId batchId registrationId performancePublic").populate("batchId", "name").lean(),
     Performance.aggregate([
       { $match: { studentId: { $in: userIds } } },
       { $sort: { sessionDate: -1, _id: -1 } },
@@ -221,6 +319,7 @@ export async function listDirectorySummary({ batch, search = "" } = {}, actorUse
         email: user.email,
         status: user.status,
         registrationId: profile?.registrationId || "",
+        performancePublic: profile?.performancePublic === true,
         batch: batchName,
         peakSpeed: aggregate?.peakSpeed ?? null,
         overallAvgSpeed: roundOne(aggregate?.overallAvgSpeed ?? null),

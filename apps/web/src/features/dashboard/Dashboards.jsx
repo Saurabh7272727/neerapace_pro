@@ -203,7 +203,7 @@ export function StudentDashboard() {
           {[0, 1, 2].map((item) => <div key={item} className="h-24 animate-pulse rounded-2xl bg-white" />)}
         </div> : null}
         {performance.isError ? <ErrorNote error={performance.error} /> : null}
-        {performance.data?.totalSessions ? <StudentPerformanceReport report={performance.data} /> : null}
+        {performance.data?.totalSessions ? <StudentPerformanceReport report={performance.data} recordsEndpoint="/performance/me" /> : null}
         {!performance.isLoading && !performance.isError && !performance.data?.totalSessions ? (
           <Empty title="Your performance journey starts here" body="No sessions have been logged yet. Your coach will add your speed and training results after practice." />
         ) : null}

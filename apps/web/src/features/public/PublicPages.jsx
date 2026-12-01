@@ -10,6 +10,7 @@ import { Button, Field } from "../../components/ui.jsx";
 import Demo from '../../saurabhLog/Demo.jsx';
 import CricketGallery from '../../saurabhLog/GallerySaurabh.jsx';
 import { HomeBannerSpotlight } from "./HomeBannerShowcase.jsx";
+import { PublicPerformanceSection } from "./PublicPerformanceShowcase.jsx";
 
 function usePage(slug) {
   return useQuery({ queryKey: ["page", slug], queryFn: () => api.get(`/pages/${slug}`) });
@@ -86,13 +87,16 @@ export function StoryPage({ slug }) {
   if (page.isLoading) return <Spinner />;
   if (page.error) return <div className="mx-auto max-w-3xl px-4 py-16"><ErrorNote error={page.error} /></div>;
   return (
-    <article className="mx-auto max-w-3xl px-4 py-16">
-      <PageTitle title={page.data.title || "About"} description={page.data.heroSubtitle || "Learn about Neera Pace Cricket Academy."} path="/about" />
-      <p className="text-sm uppercase tracking-[0.18em] text-fairway">{page.data.title}</p>
-      <h1 className="mt-2 font-serif text-5xl text-pitch">{page.data.heroTitle}</h1>
-      <p className="mt-4 text-lg text-ink/75">{page.data.heroSubtitle}</p>
-      <div className="mt-8"><RichText html={page.data.bodyHtml} /></div>
-    </article>
+    <>
+      <article className="mx-auto max-w-3xl px-4 py-16">
+        <PageTitle title={page.data.title || "About"} description={page.data.heroSubtitle || "Learn about Neera Pace Cricket Academy."} path="/about" />
+        <p className="text-sm uppercase tracking-[0.18em] text-fairway">{page.data.title}</p>
+        <h1 className="mt-2 font-serif text-5xl text-pitch">{page.data.heroTitle}</h1>
+        <p className="mt-4 text-lg text-ink/75">{page.data.heroSubtitle}</p>
+        <div className="mt-8"><RichText html={page.data.bodyHtml} /></div>
+      </article>
+      <PublicPerformanceSection />
+    </>
   );
 }
 const COMMON_ACADEMY_PERKS = [
@@ -102,7 +106,7 @@ const COMMON_ACADEMY_PERKS = [
   "Weekly Match Simulation",
 ];
 
-export function ProgramsPage({ showHeading = true }) {
+export function ProgramsPage({ showHeading = true, showTracking = true }) {
   const page = usePage("programs");
   const programs = useQuery({
     queryKey: ["programs"],
@@ -116,7 +120,8 @@ export function ProgramsPage({ showHeading = true }) {
   const programList = programs.data || [];
 
   return (
-    <section className={`np-programs-scope mx-auto max-w-6xl px-4 lg:px-8 ${showHeading ? "py-12 sm:px-6 sm:py-16" : "pb-0 pt-0"}`}>
+    <>
+      <section className={`np-programs-scope mx-auto max-w-6xl px-4 lg:px-8 ${showHeading ? "py-12 sm:px-6 sm:py-16" : "pb-0 pt-0"}`}>
       {showHeading ? (
         <PageTitle
           title="Cricket Coaching Programs"
@@ -332,7 +337,9 @@ export function ProgramsPage({ showHeading = true }) {
           ))}
         </div>
       ) : null}
-    </section>
+      </section>
+      {showTracking ? <PublicPerformanceSection /> : null}
+    </>
   );
 }
 
@@ -341,7 +348,8 @@ export function CoachesPage() {
   const page = usePage("coaches");
   const coaches = useQuery({ queryKey: ["coaches"], queryFn: () => api.get("/coaches") });
   return (
-    <section className="mx-auto max-w-6xl px-4 py-16">
+    <>
+      <section className="mx-auto max-w-6xl px-4 py-16">
       <PageTitle title="Cricket Coaches" description="Meet the coaches and cricket specialists at Neera Pace Cricket Academy." path="/coaches" />
       <h1 className="font-serif text-5xl text-pitch">{page.data?.heroTitle || "Coaches"}</h1>
       <p className="mt-3 max-w-2xl text-ink/75">{page.data?.heroSubtitle}</p>
@@ -359,7 +367,9 @@ export function CoachesPage() {
           </motion.article>
         ))}
       </div>
-    </section>
+      </section>
+      <PublicPerformanceSection />
+    </>
   );
 }
 

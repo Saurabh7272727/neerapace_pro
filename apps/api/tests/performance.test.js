@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   aggregatePerformance: vi.fn(),
   findBatches: vi.fn(),
   findStudentProfile: vi.fn(),
+  updateStudentProfile: vi.fn(),
   findStudentProfiles: vi.fn(),
   findUsers: vi.fn(),
   findUser: vi.fn(),
@@ -25,7 +26,11 @@ vi.mock("../src/models/index.js", () => ({
     aggregate: mocks.aggregatePerformance,
   },
   Batch: { find: mocks.findBatches },
-  StudentProfile: { findOne: mocks.findStudentProfile, find: mocks.findStudentProfiles },
+  StudentProfile: {
+    findOne: mocks.findStudentProfile,
+    findOneAndUpdate: mocks.updateStudentProfile,
+    find: mocks.findStudentProfiles,
+  },
   User: { findOne: mocks.findUser, find: mocks.findUsers },
 }));
 
@@ -34,6 +39,8 @@ const {
   deleteRecord,
   getStudentPerformanceSummary,
   listDirectorySummary,
+  listPublicPerformance,
+  setPerformanceVisibility,
   updateRecord,
 } = await import("../src/modules/performance/performance.service.js");
 const studentId = "0123456789abcdef01234567";
@@ -190,6 +197,8 @@ it("calculates speed and rating summaries over the full newest-first history", a
   ];
   const recordsQuery = {
     sort: vi.fn().mockReturnThis(),
+    skip: vi.fn().mockReturnThis(),
+    limit: vi.fn().mockReturnThis(),
     lean: vi.fn().mockResolvedValue(records),
   };
   const userQuery = {
@@ -198,11 +207,18 @@ it("calculates speed and rating summaries over the full newest-first history", a
   };
   mocks.findPerformance.mockReturnValue(recordsQuery);
   mocks.findUser.mockReturnValue(userQuery);
+  mocks.aggregatePerformance.mockResolvedValue([{
+    summary: [{ peakSpeed: 140, overallAvgSpeed: 126.7, avgRating: 8.5, totalSessions: 4 }],
+    trend: records.map(({ sessionDate, topBowlingSpeed, avgBowlingSpeed }) => ({ sessionDate, topBowlingSpeed, avgBowlingSpeed })),
+    speedRecords: records.filter((record) => record.topBowlingSpeed != null).slice(0, 2),
+  }]);
 
   const result = await getStudentPerformanceSummary(studentId);
 
   expect(mocks.findPerformance).toHaveBeenCalledWith({ studentId });
   expect(recordsQuery.sort).toHaveBeenCalledWith({ sessionDate: -1, _id: -1 });
+  expect(recordsQuery.skip).toHaveBeenCalledWith(0);
+  expect(recordsQuery.limit).toHaveBeenCalledWith(5);
   expect(result).toMatchObject({
     peakSpeed: 140,
     overallAvgSpeed: 126.7,
@@ -210,6 +226,7 @@ it("calculates speed and rating summaries over the full newest-first history", a
     speedDelta: 5,
     avgRating: 8.5,
     totalSessions: 4,
+    offset: 0,
     trendPoints: [
       { sessionDate: records[3].sessionDate, speed: 120 },
       { sessionDate: records[2].sessionDate, speed: 135 },
@@ -218,4 +235,74 @@ it("calculates speed and rating summaries over the full newest-first history", a
     ],
   });
   expect(result.records).toHaveLength(4);
+});
+
+it("updates public visibility only for an existing student profile", async () => {
+  const profileQuery = {
+    select: vi.fn().mockResolvedValue({ userId: studentId, performancePublic: true }),
+  };
+  mocks.updateStudentProfile.mockReturnValue(profileQuery);
+
+  await expect(setPerformanceVisibility(studentId, true)).resolves.toEqual({
+    studentId,
+    isPublic: true,
+  });
+  expect(mocks.updateStudentProfile).toHaveBeenCalledWith(
+    { userId: studentId },
+    { $set: { performancePublic: true } },
+    { new: true },
+  );
+});
+
+it("returns only opted-in public performance metrics without private student fields", async () => {
+  const coachId = "1123456789abcdef01234567";
+  const profileQuery = {
+    select: vi.fn().mockReturnThis(),
+    populate: vi.fn().mockReturnThis(),
+    sort: vi.fn().mockReturnThis(),
+    limit: vi.fn().mockReturnThis(),
+    lean: vi.fn().mockResolvedValue([{ userId: studentId, batchId: { name: "U-16", coachIds: [coachId] } }]),
+  };
+  const usersQuery = {
+    select: vi.fn().mockReturnThis(),
+    lean: vi.fn().mockResolvedValue([{ _id: studentId, name: "Ravi" }]),
+  };
+  const coachesQuery = {
+    select: vi.fn().mockReturnThis(),
+    lean: vi.fn().mockResolvedValue([{ _id: coachId, name: "Coach K" }]),
+  };
+  mocks.findStudentProfiles.mockReturnValue(profileQuery);
+  mocks.findUsers.mockImplementation((filter) => filter.role === "coach" ? coachesQuery : usersQuery);
+  mocks.aggregatePerformance.mockResolvedValue([{
+    _id: studentId,
+    peakSpeed: 140,
+    latestSpeed: 137,
+    overallAvgSpeed: 131.26,
+    totalSessions: 8,
+    lastSessionDate: new Date("2026-11-30"),
+    trendPoints: [
+      { sessionDate: new Date("2026-11-30"), speed: 137 },
+      { sessionDate: new Date("2026-11-29"), speed: 135 },
+    ],
+  }]);
+
+  const result = await listPublicPerformance();
+
+  expect(mocks.findStudentProfiles).toHaveBeenCalledWith({ performancePublic: true, admissionStatus: "approved" });
+  expect(result).toEqual([{
+    id: studentId,
+    name: "Ravi",
+    batch: "U-16",
+    coaches: ["Coach K"],
+    peakSpeed: 140,
+    latestSpeed: 137,
+    overallAvgSpeed: 131.3,
+    totalSessions: 8,
+    lastSessionDate: new Date("2026-11-30"),
+    trendPoints: [
+      { sessionDate: new Date("2026-11-29"), speed: 135 },
+      { sessionDate: new Date("2026-11-30"), speed: 137 },
+    ],
+  }]);
+  expect(JSON.stringify(result)).not.toMatch(/email|remarks|registrationId|guardian/i);
 });

@@ -208,6 +208,15 @@ export const performanceDirectoryQuerySchema = z.object({
   search: z.string().trim().max(80).optional().default(""),
 });
 
+export const performanceRecordsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(20).default(5),
+  offset: z.coerce.number().int().min(0).max(100_000).default(0),
+});
+
+export const performanceVisibilitySchema = z.object({
+  isPublic: z.boolean(),
+});
+
 export const enquirySchema = z.object({
   name: z.string().trim().min(2).max(80),
   email: emailSchema,

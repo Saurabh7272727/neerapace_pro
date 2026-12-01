@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Badge, Button, Empty, ErrorNote, Field, PageTitle, inputClass } from "../../components/ui.jsx";
+import { useSession } from "../../hooks/useSession.js";
 import { api } from "../../lib/api.js";
 import { StudentPerformanceReport } from "./StudentPerformanceReport.jsx";
 
@@ -42,6 +44,7 @@ function formatSessionDate(value) {
 
 export function AdminPerformancePage() {
   const queryClient = useQueryClient();
+  const session = useSession();
   const [mode, setMode] = useState("log");
   const [batch, setBatch] = useState("");
   const [search, setSearch] = useState("");
@@ -88,6 +91,15 @@ export function AdminPerformancePage() {
     },
     onError: (error) => setFeedback(error.message || "Could not delete this session."),
   });
+  const setPublic = useMutation({
+    mutationFn: ({ student, isPublic }) => api.patch(`/performance/student/${student}/public`, { isPublic }),
+    onSuccess: async (_result, { isPublic }) => {
+      await queryClient.invalidateQueries({ queryKey: ["performance"] });
+      await queryClient.invalidateQueries({ queryKey: ["public-performance"] });
+      setFeedback(isPublic ? "Student performance is now public." : "Student performance is no longer public.");
+    },
+    onError: (error) => setFeedback(error.message || "Could not update public sharing."),
+  });
 
   const students = directory.data || [];
   const selectedStudent = students.find((student) => student.id === studentId)
@@ -110,9 +122,23 @@ export function AdminPerformancePage() {
     if (studentListRef.current) studentListRef.current.scrollTop = 0;
     if (directoryListRef.current) directoryListRef.current.scrollTop = 0;
   }, [batch, mode, search]);
+  useEffect(() => {
+    if (!selectedReportId) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setSelectedReportId("");
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [selectedReportId]);
   const setField = (field, value) => setForm((current) => ({ ...current, [field]: value }));
 
   function startEditing(record) {
+    setSelectedReportId("");
     setEditingId(record.id);
     setStudentId(record.studentId);
     setSelectedStudentInfo(students.find((student) => student.id === record.studentId) || {
@@ -297,24 +323,27 @@ export function AdminPerformancePage() {
                 {batches.map((value) => <button key={value} type="button" onClick={() => setBatch(value)} className={`rounded-full border px-3 py-2 text-sm ${batch === value ? "border-pitch bg-pitch text-cream" : "border-line text-pitch"}`}>{value}</button>)}
               </div>
             </div>
+            {setPublic.isError ? <div className="mt-4"><ErrorNote error={setPublic.error} /></div> : null}
+            {feedback && !setPublic.isError ? <p role="status" className="mt-3 text-sm text-fairway">{feedback}</p> : null}
             {directory.isError ? <div className="mt-4"><ErrorNote error={directory.error} /></div> : null}
             {directory.isLoading ? <p className="mt-4 animate-pulse text-sm text-ink/55">Loading player reports…</p> : null}
             {students.length ? (
               <div ref={directoryListRef} role="table" aria-label="Student performance directory" aria-rowcount={students.length + 1} className="mt-4 max-h-[65vh] overflow-auto rounded-2xl border border-line bg-white">
-                <div className="sticky top-0 z-10 grid min-w-[960px] grid-cols-[160px_minmax(200px,1fr)_120px_120px_120px_120px_110px] bg-paper text-left text-xs uppercase tracking-wide text-ink/55" role="row">
-                  {["Registration ID", "Name", "Batch", "Peak speed", "Avg speed", "Last session", "Report"].map((heading) => <span key={heading} role="columnheader" className="px-3 py-3 font-medium">{heading}</span>)}
+                <div className="sticky top-0 z-10 grid min-w-[1020px] grid-cols-[140px_minmax(200px,1fr)_100px_100px_100px_110px_110px_120px] bg-paper text-left text-xs uppercase tracking-wide text-ink/55" role="row">
+                  {["Registration ID", "Name", "Batch", "Peak speed", "Avg speed", "Last session", "Public", "Report"].map((heading) => <span key={heading} role="columnheader" className="px-3 py-3 font-medium">{heading}</span>)}
                 </div>
-                <div className="relative min-w-[960px]" style={{ height: `${directoryVirtualizer.getTotalSize()}px` }}>
+                <div className="relative min-w-[1020px]" style={{ height: `${directoryVirtualizer.getTotalSize()}px` }}>
                   {directoryVirtualizer.getVirtualItems().map((virtualRow) => {
                     const student = students[virtualRow.index];
                     return (
-                      <div key={virtualRow.key} role="row" className="absolute left-0 top-0 grid h-[72px] w-full grid-cols-[160px_minmax(200px,1fr)_120px_120px_120px_120px_110px] items-center border-t border-line/70 text-sm" style={{ transform: `translateY(${virtualRow.start}px)` }}>
+                      <div key={virtualRow.key} role="row" className="absolute left-0 top-0 grid h-[72px] w-full grid-cols-[140px_minmax(200px,1fr)_100px_100px_100px_110px_110px_120px] items-center border-t border-line/70 text-sm" style={{ transform: `translateY(${virtualRow.start}px)` }}>
                         <span role="cell" className="truncate px-3 font-mono text-xs text-ink/70">{student.registrationId || "—"}</span>
                         <span role="cell" className="min-w-0 px-3"><span className="block truncate font-semibold text-pitch">{student.name}</span><span className="block truncate text-xs text-ink/55">{student.email}</span></span>
                         <span role="cell" className="px-3"><Badge tone="gold">{student.batch || "Unassigned"}</Badge></span>
                         <span role="cell" className="px-3">{speedLabel(student.peakSpeed)}</span>
                         <span role="cell" className="px-3">{speedLabel(student.overallAvgSpeed)}</span>
                         <span role="cell" className="px-3">{formatSessionDate(student.lastSessionDate)}</span>
+                        <span role="cell" className="px-2">{session.data?.role === "admin" ? <button type="button" className="text-xs font-medium text-fairway underline disabled:opacity-60" disabled={setPublic.isPending} onClick={() => setPublic.mutate({ student: student.id, isPublic: !student.performancePublic })}>{student.performancePublic ? "Stop sharing" : "Share"}</button> : <span className="text-xs text-ink/55">{student.performancePublic ? "Shared" : "Private"}</span>}</span>
                         <span role="cell" className="px-3"><button type="button" className="font-medium text-fairway underline" onClick={() => setSelectedReportId(student.id)}>View report</button></span>
                       </div>
                     );
@@ -324,26 +353,31 @@ export function AdminPerformancePage() {
             ) : !directory.isLoading && !directory.isError ? <div className="mt-4"><Empty title="No players match" body="Try another search or batch filter." /></div> : null}
           </div>
 
-          {selectedReportId ? (
-            <section className="rounded-3xl border border-line bg-white p-4 sm:p-6">
-              <div className="mb-5 flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="font-serif text-2xl text-pitch">{report.data?.student?.name || "Player report"}</h2>
-                  <p className="text-sm text-ink/60">Performance summary and session history</p>
-                </div>
-                <button type="button" className="rounded-full border border-line px-3 py-2 text-sm text-pitch" onClick={() => setSelectedReportId("")}>Close report</button>
-              </div>
-              {report.isLoading ? <p className="animate-pulse text-sm text-ink/55">Loading player report…</p> : null}
-              {report.isError ? <ErrorNote error={report.error} /> : null}
-              {report.data ? <StudentPerformanceReport report={report.data} onEdit={startEditing} onDelete={(record) => {
-                if (window.confirm("Delete this performance session?")) remove.mutate(record.id);
-              }} /> : null}
-              {remove.isError ? <div className="mt-3"><ErrorNote error={remove.error} /></div> : null}
-              {feedback && !editingId ? <p role="status" className="mt-3 text-sm text-fairway">{feedback}</p> : null}
-            </section>
-          ) : null}
         </div>
       )}
+      {selectedReportId ? createPortal(
+        <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-pitch/70 px-3 py-5 backdrop-blur-sm sm:px-6 sm:pt-8" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setSelectedReportId("");
+        }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="performance-report-title" className="my-auto max-h-[94vh] w-full max-w-5xl overflow-y-auto rounded-3xl border border-gold/40 bg-white p-4 shadow-2xl shadow-black/30 sm:p-6">
+            <div className="sticky top-0 z-10 -mx-4 -mt-4 mb-5 flex items-start justify-between gap-3 border-b border-line bg-white/95 px-4 py-4 backdrop-blur sm:-mx-6 sm:-mt-6 sm:px-6">
+              <div>
+                <h2 id="performance-report-title" className="font-serif text-2xl text-pitch">{report.data?.student?.name || "Player report"}</h2>
+                <p className="text-sm text-ink/60">Performance summary and session history</p>
+              </div>
+              <button type="button" autoFocus className="shrink-0 rounded-full border border-line px-3 py-2 text-sm text-pitch hover:bg-paper" onClick={() => setSelectedReportId("")}>Close report</button>
+            </div>
+            {report.isLoading ? <p className="animate-pulse text-sm text-ink/55">Loading player report…</p> : null}
+            {report.isError ? <ErrorNote error={report.error} /> : null}
+            {report.data ? <StudentPerformanceReport report={report.data} recordsEndpoint={`/performance/student/${selectedReportId}`} onEdit={startEditing} onDelete={(record) => {
+              if (window.confirm("Delete this performance session?")) remove.mutate(record.id);
+            }} /> : null}
+            {remove.isError ? <div className="mt-3"><ErrorNote error={remove.error} /></div> : null}
+            {feedback && !editingId ? <p role="status" className="mt-3 text-sm text-fairway">{feedback}</p> : null}
+          </section>
+        </div>,
+        document.body,
+      ) : null}
     </section>
   );
 }

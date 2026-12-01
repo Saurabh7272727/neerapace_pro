@@ -18,6 +18,7 @@ const studentSchema = new mongoose.Schema(
       index: true,
     },
     batchId: { type: mongoose.Schema.Types.ObjectId, ref: "Batch", default: null, index: true },
+    performancePublic: { type: Boolean, default: false, index: true },
     reviewNote: { type: String, default: "" },
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
   },
