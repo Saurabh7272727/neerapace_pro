@@ -36,7 +36,7 @@ export function PublicPerformanceShowcase() {
       ) : null}
 
       {players.length ? (
-        <div ref={carouselRef} className="-mx-1 flex snap-x snap-mandatory overflow-x-auto scroll-smooth px-1 [scrollbar-width:thin] [-webkit-overflow-scrolling:touch]" aria-label="Shared student performance">
+        <div ref={carouselRef} className="no-scrollbar -mx-1 flex snap-x snap-mandatory overflow-x-auto scroll-smooth px-1 [-webkit-overflow-scrolling:touch]" aria-label="Shared student performance">
           {players.map((player) => {
             const points = (player.trendPoints || []).filter((point) => typeof point.speed === "number");
             const minSpeed = Math.min(...points.map((point) => point.speed));

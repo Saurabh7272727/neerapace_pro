@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useSession } from "../../hooks/useSession.js";
 import { homeForRole } from "../../lib/access.js";
 import { useEffect, useState } from "react";
@@ -13,6 +13,8 @@ const links = [
 
 export function PublicLayout() {
   const session = useSession();
+  const { pathname } = useLocation();
+  const hasPerformanceSection = ["/about", "/programs", "/coaches"].includes(pathname);
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -84,7 +86,7 @@ export function PublicLayout() {
       <main id="content">
         <Outlet />
       </main>
-      <footer className="relative mt-16 overflow-hidden bg-pitch text-cream">
+      <footer className={`relative ${hasPerformanceSection ? "" : "mt-16"} overflow-hidden bg-pitch text-cream`}>
         <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-32 h-96 w-96 rounded-full border border-gold/15 bg-gold/5" />
         <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-16 h-64 w-64 rounded-full border border-gold/10" />
         <div className="relative mx-auto max-w-7xl px-4 pb-6 pt-10 sm:px-6 sm:pb-8 sm:pt-14 lg:px-8 lg:pt-16">
