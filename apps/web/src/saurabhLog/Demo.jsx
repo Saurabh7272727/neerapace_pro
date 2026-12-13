@@ -927,16 +927,16 @@ export default function App() {
                                     href="https://www.instagram.com/neera_pace_foundation_academy/"
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="flex items-center gap-2.5 rounded-2xl border border-line px-3.5 py-2.5 text-xs font-semibold text-ink transition-all hover:border-pitch hover:bg-pitch/5"
+                                    className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-[#1F2937] bg-[#111827] px-3.5 py-2.5 text-xs font-semibold text-white transition-all hover:border-[#374151] hover:bg-[#151e2d]"
                                 >
-                                    <svg className="h-4 w-4 shrink-0 text-pitch" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+                                    <svg className="h-4 w-4 shrink-0 text-[#F59E0B]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
                                         <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
                                         <path d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37z" />
                                         <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
                                     </svg>
                                     <div className="min-w-0">
-                                        <div className="truncate text-pitch">Instagram</div>
-                                        <div className="text-[11px] font-normal text-ink/60">220K+ Followers</div>
+                                        <div className="truncate text-white">Instagram</div>
+                                        <div className="text-[11px] font-normal text-white/60">220K+ Followers</div>
                                     </div>
                                 </a>
 
@@ -945,15 +945,15 @@ export default function App() {
                                     href="https://youtube.com/@neerapacefoundation815?si=ydygLYs-A7H717H0"
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="flex items-center gap-2.5 rounded-2xl border border-line px-3.5 py-2.5 text-xs font-semibold text-ink transition-all hover:border-pitch hover:bg-pitch/5"
+                                    className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-[#1F2937] bg-[#111827] px-3.5 py-2.5 text-xs font-semibold text-white transition-all hover:border-[#374151] hover:bg-[#151e2d]"
                                 >
-                                    <svg className="h-4 w-4 shrink-0 text-pitch" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+                                    <svg className="h-4 w-4 shrink-0 text-[#F59E0B]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                     </svg>
                                     <div className="min-w-0">
-                                        <div className="truncate text-pitch">YouTube</div>
-                                        <div className="text-[11px] font-normal text-ink/60">12K+ Subscribers</div>
+                                        <div className="truncate text-white">YouTube</div>
+                                        <div className="text-[11px] font-normal text-white/60">12K+ Subscribers</div>
                                     </div>
                                 </a>
 
@@ -962,14 +962,14 @@ export default function App() {
                                     href="https://wa.me/7011693617"
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="flex items-center gap-2.5 rounded-2xl border border-line px-3.5 py-2.5 text-xs font-semibold text-ink transition-all hover:border-pitch hover:bg-pitch/5"
+                                    className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-[#1F2937] bg-[#111827] px-3.5 py-2.5 text-xs font-semibold text-white transition-all hover:border-[#374151] hover:bg-[#151e2d]"
                                 >
-                                    <svg className="h-4 w-4 shrink-0 text-pitch" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+                                    <svg className="h-4 w-4 shrink-0 text-[#10B981]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                                     </svg>
                                     <div className="min-w-0">
-                                        <div className="truncate text-pitch">WhatsApp</div>
-                                        <div className="text-[11px] font-normal text-ink/60">Quick Chat</div>
+                                        <div className="truncate text-white">WhatsApp</div>
+                                        <div className="text-[11px] font-normal text-white/60">Quick Chat</div>
                                     </div>
                                 </a>
                                 {FACEBOOK_URL ? (
@@ -977,12 +977,12 @@ export default function App() {
                                         href={FACEBOOK_URL}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="flex items-center gap-2.5 rounded-2xl border border-[#1877F2]/25 px-3.5 py-2.5 text-xs font-semibold transition-all hover:border-[#1877F2]/60 hover:bg-[#1877F2]/10"
+                                        className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-[#1877F2]/35 bg-[#111827] px-3.5 py-2.5 text-xs font-semibold text-white transition-all hover:border-[#1877F2]/70 hover:bg-[#1877F2]/10"
                                     >
                                         <Icons.Facebook className="h-4 w-4 shrink-0 text-[#60A5FA]" />
                                         <div className="min-w-0">
-                                            <div className="truncate text-pitch">Facebook</div>
-                                            <div className="text-[11px] font-normal text-ink/60">{FACEBOOK_FOLLOWERS ? `${FACEBOOK_FOLLOWERS} Followers` : 'Follow us'}</div>
+                                            <div className="truncate text-white">Facebook</div>
+                                            <div className="text-[11px] font-normal text-white/60">{FACEBOOK_FOLLOWERS ? `${FACEBOOK_FOLLOWERS} Followers` : 'Follow us'}</div>
                                         </div>
                                     </a>
                                 ) : null}
