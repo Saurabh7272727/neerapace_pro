@@ -1,6 +1,6 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { formatRegistrationId, loginSchema } from "@neerapace/shared";
+import { formatRegistrationId, loginSchema, studentOfMonthSchema } from "@neerapace/shared";
 import { createApp } from "../src/app.js";
 import { canDirectMessage, canMarkAttendance } from "../src/modules/chat/permissions.js";
 import { checkOtp, issueOtp } from "../src/utils/otp.js";
@@ -16,6 +16,23 @@ describe("shared rules", () => {
   it("rejects a login without an email", () => {
     const parsed = loginSchema.safeParse({ email: "not-an-email", password: "secret1" });
     expect(parsed.success).toBe(false);
+  });
+
+  it("accepts student spotlight images only from secure academy-managed assets", () => {
+    const valid = studentOfMonthSchema.safeParse({
+      imageUrl: "https://images.example/student.webp",
+      publicId: "neerapace/banners/student-photo",
+      studentName: "Aarav Player",
+      published: true,
+    });
+    const invalid = studentOfMonthSchema.safeParse({
+      imageUrl: "http://images.example/student.webp",
+      publicId: "another-account/private",
+      studentName: "Aarav Player",
+    });
+
+    expect(valid.success).toBe(true);
+    expect(invalid.success).toBe(false);
   });
 
   it("allows only authorised chat pairs", () => {
@@ -81,6 +98,12 @@ describe("http guard rails", () => {
 
   it("protects enquiry recovery data from unauthenticated requests", async () => {
     const response = await request(app).get("/api/enquiries/recovery");
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe("AUTH_REQUIRED");
+  });
+
+  it("protects student of the month management from unauthenticated requests", async () => {
+    const response = await request(app).get("/api/student-of-month/manage");
     expect(response.status).toBe(401);
     expect(response.body.error.code).toBe("AUTH_REQUIRED");
   });

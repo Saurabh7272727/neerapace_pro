@@ -1,6 +1,6 @@
 import { cacheAside, cacheDel, cacheKeysByPrefix, cacheSetIfAbsent, getJson } from "../../config/redis.js";
 import { cacheKeys } from "../../config/cacheKeys.js";
-import { Page, Program, GalleryItem, Banner, Enquiry, Announcement } from "../../models/index.js";
+import { Page, Program, GalleryItem, Banner, StudentOfMonth, Enquiry, Announcement } from "../../models/index.js";
 import { ApiError } from "../../utils/ApiError.js";
 import { presentProgram } from "../../utils/presenters.js";
 import { sanitizePlain, sanitizeRichText } from "../../utils/sanitize.js";
@@ -228,6 +228,79 @@ export async function removeBanner(id) {
   await deleteAcademyImage(item.publicId, "banners");
   await Banner.deleteOne({ _id: item._id });
   await cacheDel(cacheKeys.banners);
+  return { ok: true, publicId: item.publicId || "" };
+}
+
+function presentStudentOfMonth(item) {
+  return {
+    id: String(item._id),
+    imageUrl: item.imageUrl,
+    publicId: item.publicId || "",
+    studentName: item.studentName,
+    caption: item.caption || "",
+    published: item.published,
+  };
+}
+
+export async function getPublicStudentOfMonth() {
+  return cacheAside(cacheKeys.studentOfMonth, 300, async () => {
+    const item = await StudentOfMonth.findOne({ published: true })
+      .select("imageUrl publicId studentName caption published")
+      .lean();
+    return item ? presentStudentOfMonth(item) : null;
+  });
+}
+
+export async function listStudentOfMonthItems() {
+  const items = await StudentOfMonth.find()
+    .select("imageUrl publicId studentName caption published createdAt")
+    .sort({ published: -1, createdAt: -1 })
+    .lean();
+  return items.map(presentStudentOfMonth);
+}
+
+function cleanStudentOfMonthInput(input) {
+  return {
+    ...input,
+    studentName: sanitizePlain(input.studentName),
+    caption: sanitizePlain(input.caption || ""),
+  };
+}
+
+function throwStudentOfMonthConflict(error) {
+  if (error?.code === 11000) {
+    throw new ApiError(409, "STUDENT_OF_MONTH_EXISTS", "Only one student of the month can be published at a time. Unpublish the current student first.");
+  }
+  throw error;
+}
+
+export async function createStudentOfMonth(input) {
+  try {
+    const item = await StudentOfMonth.create(cleanStudentOfMonthInput(input));
+    await cacheDel(cacheKeys.studentOfMonth);
+    return presentStudentOfMonth(item);
+  } catch (error) {
+    throwStudentOfMonthConflict(error);
+  }
+}
+
+export async function updateStudentOfMonth(id, input) {
+  try {
+    const item = await StudentOfMonth.findByIdAndUpdate(id, cleanStudentOfMonthInput(input), { new: true, runValidators: true });
+    if (!item) throw new ApiError(404, "NOT_FOUND", "Student of the month record not found");
+    await cacheDel(cacheKeys.studentOfMonth);
+    return presentStudentOfMonth(item);
+  } catch (error) {
+    throwStudentOfMonthConflict(error);
+  }
+}
+
+export async function removeStudentOfMonth(id) {
+  const item = await StudentOfMonth.findById(id);
+  if (!item) throw new ApiError(404, "NOT_FOUND", "Student of the month record not found");
+  await deleteAcademyImage(item.publicId, "banners");
+  await StudentOfMonth.deleteOne({ _id: item._id });
+  await cacheDel(cacheKeys.studentOfMonth);
   return { ok: true, publicId: item.publicId || "" };
 }
 

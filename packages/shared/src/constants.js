@@ -33,3 +33,7 @@ export const OTP_TTL_SECONDS = 10 * 60;
 export const OTP_MAX_ATTEMPTS = 5;
 
 export const OTP_COOLDOWN_SECONDS = 60;
+
+export const FACEBOOK_LINK = "https://www.facebook.com/people/Neerapacefoundationacademy/61580043952774/?mibextid=wwXIfr&rdid=oSv3V1h3nfHIIa8z&share_url=https%3A%2F%2Fwww.facebook.com%2Fshare%2F1FDdoMJWaH%2F%3Fmibextid%3DwwXIfr";
+
+export const FACEBOOK_FOLLOWERS = "28.2K";

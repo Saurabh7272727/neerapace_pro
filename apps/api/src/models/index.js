@@ -9,6 +9,7 @@ export { Performance } from "./Performance.js";
 export { Page } from "./Page.js";
 export { GalleryItem } from "./GalleryItem.js";
 export { Banner } from "./Banner.js";
+export { StudentOfMonth } from "./StudentOfMonth.js";
 export { Announcement } from "./Announcement.js";
 export { Enquiry } from "./Enquiry.js";
 export { Notification } from "./Notification.js";

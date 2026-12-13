@@ -21,6 +21,7 @@ import {
   pageSchema,
   programSchema,
   registerSchema,
+  studentOfMonthSchema,
   studentUpdateSchema,
   UPLOAD_FOLDERS,
   userStatusSchema,
@@ -137,6 +138,22 @@ router.patch("/banners/:id", ...admin, validateBody(bannerSchema), asyncHandler(
 }));
 router.delete("/banners/:id", ...admin, asyncHandler(async (req, res) => {
   res.json({ data: await content.removeBanner(req.params.id) });
+}));
+
+router.get("/student-of-month", asyncHandler(async (_req, res) => {
+  res.json({ data: await content.getPublicStudentOfMonth() });
+}));
+router.get("/student-of-month/manage", ...admin, asyncHandler(async (_req, res) => {
+  res.json({ data: await content.listStudentOfMonthItems() });
+}));
+router.post("/student-of-month", ...admin, validateBody(studentOfMonthSchema), asyncHandler(async (req, res) => {
+  res.status(201).json({ data: await content.createStudentOfMonth(req.body) });
+}));
+router.patch("/student-of-month/:id", ...admin, validateBody(studentOfMonthSchema), asyncHandler(async (req, res) => {
+  res.json({ data: await content.updateStudentOfMonth(req.params.id, req.body) });
+}));
+router.delete("/student-of-month/:id", ...admin, asyncHandler(async (req, res) => {
+  res.json({ data: await content.removeStudentOfMonth(req.params.id) });
 }));
 
 router.post("/enquiries", enquiryLimit, validateBody(enquirySchema), asyncHandler(async (req, res) => {

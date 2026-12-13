@@ -3,14 +3,17 @@ import { motion } from "motion/react";
 import { useState } from "react";
 import { Fragment } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { enquirySchema } from "@neerapace/shared";
+import { FACEBOOK_FOLLOWERS, FACEBOOK_LINK, enquirySchema } from "@neerapace/shared";
 import { Badge, Empty, ErrorNote, PageTitle, RichText, Spinner, inputClass } from "../../components/ui.jsx";
 import { api, fieldErrors, imageUrl } from "../../lib/api.js";
 import { Button, Field } from "../../components/ui.jsx";
 import Demo from '../../saurabhLog/Demo.jsx';
 import CricketGallery from '../../saurabhLog/GallerySaurabh.jsx';
 import { HomeBannerSpotlight } from "./HomeBannerShowcase.jsx";
+import { StudentOfMonthPopup } from "./StudentOfMonthPopup.jsx";
 import { PublicPerformanceSection } from "./PublicPerformanceShowcase.jsx";
+
+const facebookLink = /^https:\/\/\S+$/i.test(FACEBOOK_LINK) ? FACEBOOK_LINK : "";
 
 function usePage(slug) {
   return useQuery({ queryKey: ["page", slug], queryFn: () => api.get(`/pages/${slug}`) });
@@ -30,6 +33,7 @@ export function HomePage() {
   return (
     <div>
       <PageTitle title="Cricket Coaching & Academy Training" description="Train with Neera Pace Cricket Academy through age-group and adult cricket coaching programs." path="/" structuredData={homeSchema} />
+      <StudentOfMonthPopup />
       <section className="hero-grid relative overflow-hidden text-cream">
         <div className="absolute inset-0 opacity-20" style={{ backgroundImage: "linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.07) 1px, transparent 1px)", backgroundSize: "44px 44px" }} />
         <div className="relative mx-auto grid max-w-7xl gap-8 px-4 py-9 sm:gap-10 sm:px-5 sm:py-16 lg:grid-cols-[1.08fr_.92fr] lg:gap-12 lg:px-8 lg:py-28">
@@ -637,6 +641,23 @@ export function ContactPage() {
                   <div className="text-[11px] font-normal text-ink/60">12K+ Subscribers</div>
                 </div>
               </a>
+
+              {facebookLink ? (
+                <a
+                  href={facebookLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2.5 rounded-2xl border border-line px-3.5 py-2.5 text-xs font-semibold text-ink transition-all hover:border-pitch hover:bg-pitch/5"
+                >
+                  <svg className="h-4 w-4 shrink-0 text-pitch" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M13.5 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5h1.7V3.6c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.1H7.3V13h2.8v8h3.4z" />
+                  </svg>
+                  <div className="min-w-0">
+                    <div className="truncate">Facebook</div>
+                    <div className="text-[11px] font-normal text-ink/60">{FACEBOOK_FOLLOWERS ? `${FACEBOOK_FOLLOWERS} Followers` : "Follow us"}</div>
+                  </div>
+                </a>
+              ) : null}
 
               {/* WhatsApp */}
               <a

@@ -23,6 +23,7 @@ export function linksFor(role) {
       { to: "/app/enquiries", label: "Enquiries" },
       { to: "/app/content", label: "Website" },
       { to: "/app/banners", label: "Home banners" },
+      { to: "/app/student-of-month", label: "Student of the month" },
       { to: "/app/gallery", label: "Gallery" },
       messages,
       notifications,

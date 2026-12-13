@@ -276,6 +276,14 @@ export const bannerSchema = z.object({
   published: z.boolean().optional().default(true),
 });
 
+export const studentOfMonthSchema = z.object({
+  imageUrl: z.string().url().refine((value) => value.startsWith("https://"), "Image URL must start with https://"),
+  publicId: z.string().max(200).regex(/^$|^neerapace\/banners\/[A-Za-z0-9_-]+$/, "Choose an image uploaded to the academy banners folder").optional().default(""),
+  studentName: z.string().trim().min(2).max(80),
+  caption: z.string().trim().max(200).optional().default(""),
+  published: z.boolean().optional().default(true),
+});
+
 export const studentUpdateSchema = z.object({
   name: z.string().trim().min(2).max(80).optional(),
   phone: phoneSchema.optional(),
