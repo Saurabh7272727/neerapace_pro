@@ -177,7 +177,7 @@ export function HomeBannerSpotlight() {
                     alt={`${item.playerName} — ${item.caption}`}
                     loading={index === 0 ? "eager" : "lazy"}
                     decoding="async"
-                    className="absolute inset-0 h-full w-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-105"
+                    className="absolute inset-0 h-full w-full object-contain transition-opacity duration-300 group-hover:opacity-95"
                   />
 
                   {/* Multi-Stop Editorial Gradient Scrim for Crisp Text Readability */}

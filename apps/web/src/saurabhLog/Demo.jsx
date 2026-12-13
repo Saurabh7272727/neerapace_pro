@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ProgramsPage } from '../features/public/PublicPages.jsx';
 import { PublicPerformanceShowcase } from '../features/public/PublicPerformanceShowcase.jsx';
 import { PasswordInput } from '../components/ui.jsx';
+import { FACEBOOK_FOLLOWERS, FACEBOOK_LINK } from '@neerapace/shared';
 /**
  * Self-contained Inline SVG Icon Set
  * Zero external dependencies so browser preview & builds never fail on missing icon exports.
@@ -38,6 +39,11 @@ const Icons = {
         <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
             <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z" />
             <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" fill="currentColor" stroke="none" />
+        </svg>
+    ),
+    Facebook: ({ className = 'w-4 h-4' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M13.5 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5h1.7V3.6c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.1H7.3V13h2.8v8h3.4z" />
         </svg>
     ),
     Play: ({ className = 'w-4 h-4' }) => (
@@ -167,6 +173,7 @@ function CricketPhoto({ src, alt, className = '', fallbackLabel = 'NeeraPace Tur
 
 // Curated Cricket Photography & Academy Data
 const HERO_PHOTO = '../../adminPic.jpg';
+const FACEBOOK_URL = /^https:\/\/\S+$/i.test(FACEBOOK_LINK) ? FACEBOOK_LINK : '';
 
 const INSTAGRAM_REELS = [
     {
@@ -435,6 +442,17 @@ export default function App() {
                                     <Icons.Youtube className="w-4 h-4 text-[#F59E0B]" />
                                     <span>12K+ YouTube Subscribers</span>
                                 </div>
+                                {FACEBOOK_URL ? (
+                                    <a
+                                        href={FACEBOOK_URL}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#111827] border border-[#1F2937] text-xs sm:text-sm font-medium text-[#F8FAFC] transition-colors hover:border-[#1877F2]/60 hover:bg-[#1877F2]/10"
+                                    >
+                                        <Icons.Facebook className="w-4 h-4 text-[#60A5FA]" />
+                                        <span>{FACEBOOK_FOLLOWERS ? `${FACEBOOK_FOLLOWERS} Facebook followers` : 'Follow us on Facebook'}</span>
+                                    </a>
+                                ) : null}
                             </div>
 
                             {/* Dual CTAs */}
@@ -453,30 +471,30 @@ export default function App() {
                         {/* Right Framed Hero Image */}
                         <div className="lg:col-span-5">
                             <div className="rounded-2xl bg-[#111827] border border-[#1F2937] p-2.5 sm:p-3">
-                                <div className="relative rounded-xl overflow-hidden bg-[#0B1120]">
+                                <div
+                                    className="relative mx-auto overflow-hidden rounded-xl bg-[#0B1120]"
+                                    style={{ width: 'min(100%, 54vh)', aspectRatio: '3 / 4', maxHeight: '72vh' }}
+                                >
                                     <CricketPhoto
                                         src={HERO_PHOTO}
                                         alt="Cricketer practicing front-foot batting in turf nets"
                                         fallbackLabel="Center Turf Batting Session"
-                                        className="w-full h-[330px] sm:h-[410px] object-cover"
+                                        className="h-full w-full object-contain"
                                     />
-                                    <div className="absolute inset-0 bg-gradient-to-t from-[#0B1120] via-transparent to-transparent opacity-90" />
-
-                                    {/* Subtle Caption Badge */}
-                                    <div className="absolute bottom-3.5 left-3.5 right-3.5 bg-[#111827]/95 backdrop-blur-xs border border-[#1F2937] rounded-xl p-3.5">
-                                        <div className="flex items-center justify-between gap-3">
-                                            <div>
-                                                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#F59E0B]">
-                                                    ICC AND ASCA
-                                                </p>
-                                                <p className="text-xs sm:text-sm font-semibold text-[#F8FAFC] mt-0.5">
-                                                    ABHIMANYU SINGH
-                                                </p>
-                                            </div>
-                                            <span className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-[#059669]/20 text-[#10B981] border border-[#059669]/40 shrink-0">
-                                                BUILDING INDIA'S FAST BOWLERS
-                                            </span>
+                                </div>
+                                <div className="mt-2.5 rounded-xl border border-[#1F2937] bg-[#0B1120]/95 p-3.5 sm:p-4">
+                                    <div className="flex flex-wrap items-center justify-between gap-2.5">
+                                        <div>
+                                            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#F59E0B]">
+                                                ICC AND ASCA
+                                            </p>
+                                            <p className="mt-0.5 text-xs font-semibold text-[#F8FAFC] sm:text-sm">
+                                                ABHIMANYU SINGH
+                                            </p>
                                         </div>
+                                        <span className="rounded-md border border-[#059669]/40 bg-[#059669]/20 px-2.5 py-1 text-[10px] font-medium text-[#10B981] sm:text-[11px]">
+                                            BUILDING INDIA&apos;S FAST BOWLERS
+                                        </span>
                                     </div>
                                 </div>
                             </div>
@@ -545,12 +563,12 @@ export default function App() {
                                             onClick={() => setSelectedVideo({ platform: 'Instagram', ...reel })}
                                             className="group text-left rounded-xl overflow-hidden bg-[#0B1120] border border-[#1F2937] hover:border-[#374151] transition-colors focus:outline-none"
                                         >
-                                            <div className="relative h-52 sm:h-56 overflow-hidden">
+                                            <div className="relative h-52 bg-[#0B1120] sm:h-56 overflow-hidden">
                                                 <CricketPhoto
                                                     src={reel.image}
                                                     alt={reel.title}
                                                     fallbackLabel={reel.title}
-                                                    className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition-transform duration-300"
+                                                    className="w-full h-full object-contain opacity-90 transition-opacity duration-300 group-hover:opacity-100"
                                                 />
                                                 <div className="absolute inset-0 bg-gradient-to-t from-[#0B1120] via-[#0B1120]/25 to-transparent" />
                                                 <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded bg-[#0B1120]/85 text-[11px] font-medium text-[#CBD5E1] border border-[#1F2937]">
@@ -649,6 +667,30 @@ export default function App() {
                                 </a>
                             </div>
                         </div>
+
+                        {FACEBOOK_URL ? (
+                            <a
+                                href={FACEBOOK_URL}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="group flex flex-col gap-4 rounded-2xl border border-[#1F2937] bg-gradient-to-r from-[#111827] to-[#0B1120] p-5 transition-colors hover:border-[#1877F2]/60 sm:flex-row sm:items-center sm:justify-between sm:p-6 lg:col-span-12"
+                            >
+                                <span className="flex min-w-0 items-center gap-4">
+                                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-[#1877F2]/30 bg-[#1877F2]/10 text-[#60A5FA]">
+                                        <Icons.Facebook className="h-6 w-6" />
+                                    </span>
+                                    <span className="min-w-0">
+                                        <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-[#60A5FA]">Join our Facebook community</span>
+                                        <span className="mt-1 block truncate text-sm font-bold text-[#F8FAFC] sm:text-base">Neera Pace Foundation Academy</span>
+                                        <span className="mt-1 block text-xs text-[#94A3B8]">{FACEBOOK_FOLLOWERS ? `${FACEBOOK_FOLLOWERS} followers` : 'Follow for academy updates'}</span>
+                                    </span>
+                                </span>
+                                <span className="inline-flex min-h-10 items-center justify-center gap-2 self-start rounded-lg border border-[#1877F2]/35 bg-[#1877F2]/10 px-4 py-2 text-xs font-semibold text-[#BFDBFE] transition-colors group-hover:bg-[#1877F2]/20 sm:self-auto">
+                                    Follow on Facebook
+                                    <Icons.ExternalLink />
+                                </span>
+                            </a>
+                        ) : null}
                     </div>
                 </div>
             </section>
@@ -732,7 +774,7 @@ export default function App() {
                                         src={photo.image}
                                         alt={photo.title}
                                         fallbackLabel={photo.title}
-                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                        className="w-full h-full object-contain transition-opacity duration-300 group-hover:opacity-95"
                                     />
                                     <div className="absolute inset-0 bg-gradient-to-t from-[#0B1120]/90 via-transparent to-transparent opacity-80 group-hover:opacity-95 transition-opacity" />
                                     <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md text-xs font-medium bg-[#111827]/90 text-[#CBD5E1] border border-[#1F2937]">
@@ -887,14 +929,14 @@ export default function App() {
                                     rel="noopener noreferrer"
                                     className="flex items-center gap-2.5 rounded-2xl border border-line px-3.5 py-2.5 text-xs font-semibold text-ink transition-all hover:border-pitch hover:bg-pitch/5"
                                 >
-                                    <svg className="h-4 w-4 shrink-0 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+                                    <svg className="h-4 w-4 shrink-0 text-pitch" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
                                         <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
                                         <path d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37z" />
                                         <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
                                     </svg>
                                     <div className="min-w-0">
-                                        <div className="truncate text-white">Instagram</div>
-                                        <div className="text-[11px] font-normal text-white/60">220K+ Followers</div>
+                                        <div className="truncate text-pitch">Instagram</div>
+                                        <div className="text-[11px] font-normal text-ink/60">220K+ Followers</div>
                                     </div>
                                 </a>
 
@@ -905,13 +947,13 @@ export default function App() {
                                     rel="noopener noreferrer"
                                     className="flex items-center gap-2.5 rounded-2xl border border-line px-3.5 py-2.5 text-xs font-semibold text-ink transition-all hover:border-pitch hover:bg-pitch/5"
                                 >
-                                    <svg className="h-4 w-4 shrink-0 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+                                    <svg className="h-4 w-4 shrink-0 text-pitch" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                     </svg>
                                     <div className="min-w-0">
-                                        <div className="truncate text-white">YouTube</div>
-                                        <div className="text-[11px] font-normal text-white/60">12K+ Subscribers</div>
+                                        <div className="truncate text-pitch">YouTube</div>
+                                        <div className="text-[11px] font-normal text-ink/60">12K+ Subscribers</div>
                                     </div>
                                 </a>
 
@@ -922,14 +964,28 @@ export default function App() {
                                     rel="noopener noreferrer"
                                     className="flex items-center gap-2.5 rounded-2xl border border-line px-3.5 py-2.5 text-xs font-semibold text-ink transition-all hover:border-pitch hover:bg-pitch/5"
                                 >
-                                    <svg className="h-4 w-4 shrink-0 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+                                    <svg className="h-4 w-4 shrink-0 text-pitch" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                                     </svg>
                                     <div className="min-w-0">
-                                        <div className="truncate text-white">WhatsApp</div>
-                                        <div className="text-[11px] font-normal text-white/60">Quick Chat</div>
+                                        <div className="truncate text-pitch">WhatsApp</div>
+                                        <div className="text-[11px] font-normal text-ink/60">Quick Chat</div>
                                     </div>
                                 </a>
+                                {FACEBOOK_URL ? (
+                                    <a
+                                        href={FACEBOOK_URL}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="flex items-center gap-2.5 rounded-2xl border border-[#1877F2]/25 px-3.5 py-2.5 text-xs font-semibold transition-all hover:border-[#1877F2]/60 hover:bg-[#1877F2]/10"
+                                    >
+                                        <Icons.Facebook className="h-4 w-4 shrink-0 text-[#60A5FA]" />
+                                        <div className="min-w-0">
+                                            <div className="truncate text-pitch">Facebook</div>
+                                            <div className="text-[11px] font-normal text-ink/60">{FACEBOOK_FOLLOWERS ? `${FACEBOOK_FOLLOWERS} Followers` : 'Follow us'}</div>
+                                        </div>
+                                    </a>
+                                ) : null}
 
                             </div>
 
@@ -1199,7 +1255,7 @@ export default function App() {
                                 src={selectedVideo.image}
                                 alt={selectedVideo.title}
                                 fallbackLabel={selectedVideo.title}
-                                className="w-full h-full object-cover opacity-85"
+                                className="w-full h-full object-contain opacity-90"
                             />
                             <button
                                 type="button"

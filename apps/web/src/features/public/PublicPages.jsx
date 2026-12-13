@@ -234,7 +234,7 @@ export function ProgramsPage({ showHeading = true, showTracking = true }) {
                   <img
                     src={imageUrl(program.imageUrl, 800)}
                     alt={`${program.name} training program`}
-                    className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                    className="h-full w-full object-contain transition-opacity duration-300 group-hover:opacity-95"
                     loading="lazy"
                     decoding="async"
                   />
